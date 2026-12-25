@@ -38,6 +38,12 @@
     $('head').append('<meta name="viewport" content="width=device-width, initial-scale=1">')
   }
 
+  // Browser tab icon, and the icon used when the app is added to a home screen
+  $('head').append(
+    '<link rel="icon" type="image/svg+xml" href="icon.svg">' +
+    '<link rel="apple-touch-icon" href="icon-180.png">' +
+    '<link rel="manifest" href="app.webmanifest">')
+
   // Dragging one tile onto another replaces this button. The bundle builds its
   // buttons from this map after this file has run.
   delete simplifyFunctionHumanNameMap.combine_like_terms

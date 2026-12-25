@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Algebra: a 3 in a party hat, next to an equals sign</title>
+  <rect id="ground" width="512" height="512" rx="112" fill="#4a1f6f"/>
+  <g transform="translate(256 256) scale(.86) translate(-272 -265)">
+  <!-- the number -->
+  <path d="M116 282 A66 58 0 1 1 180 344 A70 62 0 1 1 110 412" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the equals sign -->
+  <path d="M322 312H436M322 394H436" stroke="#ffd95a" stroke-width="48" stroke-linecap="round"/>
+  <!-- the party hat -->
+  <g transform="rotate(-10 184 210)">
+    <path d="M184 66 262 222Q184 250 106 222Z" fill="#f0287f" stroke="#4a1f6f" stroke-width="14" stroke-linejoin="round" paint-order="stroke"/>
+    <path d="M150 134 226 160M126 184 252 212" stroke="#ffd95a" stroke-width="17" stroke-linecap="round"/>
+    <circle cx="184" cy="62" r="28" fill="#ffd95a"/>
+  </g>
+  <!-- streamers -->
+  <g fill="none" stroke-width="20" stroke-linecap="round">
+    <path d="M262 84 304 52" stroke="#6fd8ff"/>
+    <path d="M292 136 350 120" stroke="#ff7ab8"/>
+    <path d="M304 194 352 204" stroke="#6fd8ff"/>
+    <path d="M94 96 66 62" stroke="#ff7ab8"/>
+  </g>
+  </g>
+</svg>
