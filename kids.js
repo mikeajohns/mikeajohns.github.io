@@ -57,6 +57,16 @@
     'Edit expression': 'Rewrite'
   }
 
+  // These work on one tile at a time: drag a tile onto the button. All the other
+  // buttons are tapped and act on the whole equation.
+  const DRAG_ONLY = {
+    'Simplify Constants': 'simplify_constants',
+    'Simplify Multiplies': 'simplify_multiplies',
+    'Multiply Out': 'multiplyOut',
+    'Simplify Parentheses': 'simplifyParens',
+    'Simplify Numerators and Denominators': 'simplifyNumDenoms'
+  }
+
   // Every kind of term gets its own shape AND color, so color is never the only clue.
   const HATS = {
     top: { color: '#1d5fd1', svg: '<path d="M11 5h18v18H11z"/><path d="M4 23h32v5H4z"/><path class="trim" d="M11 17h18v4H11z"/>' },
@@ -71,6 +81,7 @@
     'Get the letter all by itself on one side of the =.',
     'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
+    'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
     'Stuck? Turn on party hat mode. Matching tiles wear matching hats until you make a move.'
   ]
@@ -153,6 +164,11 @@
       : { 0: readTerms(parts[0]) }
   }
 
+  function hasLetterAlone (eq) {
+    const [left, , right] = guis.splitComparison(eq.mathJsExpr).map(part => part.isNode ? withoutParens(part) : part)
+    return left.isSymbolNode || (right !== undefined && right.isSymbolNode)
+  }
+
   function hasMatches (eq) {
     const sides = readSides(eq)
     return [sides[0], sides[2] || []].some(terms => {
@@ -194,8 +210,57 @@
         out.push({ op: negative ? '-' : '+', text })
       }
     })
-    const side = out.map((t, i) => (i === 0 && t.op === '+' ? '' : t.op + ' ') + t.text).join(' ')
-    return { side: side || '0', result: (negative ? '-' : '') + text, landed }
+    return { side: termsToText(out) || '0', result: (negative ? '-' : '') + text, landed }
+  }
+
+  const isSum = node => node.isOperatorNode && node.args.length === 2 && guis.PLUS_OPS.includes(node.op)
+
+  function withoutParens (node) {
+    while (node.isParenthesisNode) node = node.content
+    return node
+  }
+
+  function termsToText (terms) {
+    return terms.map((t, i) => (i === 0 && t.op === '+' ? '' : t.op + ' ') + t.text).join(' ')
+  }
+
+  /*
+   * Runs one of the bundle's simplify steps on terms[i] alone. Returns the terms
+   * that take its place, or null if the step doesn't change it.
+   */
+  function simplifyTerm (term, stepName) {
+    const before = math.parse(term.text)
+    const inside = withoutParens(before)
+    if (stepName === 'simplifyParens' && before.isParenthesisNode) {
+      // a minus in front flips everything as it comes out of the parentheses
+      return readTerms(inside).map(t => ({
+        op: term.op === '-' ? (t.op === '-' ? '+' : '-') : t.op,
+        text: t.text
+      }))
+    }
+
+    const expr = new expression.Expression(term.text)
+    expr.runSimplify(stepName)
+    let after = withoutParens(expr.getExpr())
+    const plain = node => node.toString().replace(/[\s()]/g, '')
+    if (stepName === 'simplifyParens' ? after.equals(inside) : plain(after) === plain(before)) return null
+
+    let op = term.op
+    if (after.isOperatorNode && after.fn === 'unaryMinus') {
+      op = op === '-' ? '+' : '-'
+      after = withoutParens(after.args[0])
+    }
+    if (!isSum(after)) return [{ op, text: after.toString() }]
+    return op === '-' ? [{ op, text: '(' + after.toString() + ')' }] : readTerms(after)
+  }
+
+  function trySimplifyTerm (term, stepName) {
+    try {
+      return simplifyTerm(term, stepName)
+    } catch (e) {
+      console.log('Could not apply', stepName, 'to', term.text, e)
+      return null
+    }
   }
 
   // '3 * x ^ 2' -> '3x²'
@@ -331,6 +396,14 @@
       label.find('b').text(KID_LABELS[realName] || realName)
       label.find('small').text(KID_LABELS[realName] ? realName : '')
       $(this).append(label).attr('aria-label', realName)
+        .toggleClass('drag-only', realName in DRAG_ONLY)
+    })
+    $('[id^="problem-buttons-"]').each(function () {
+      if ($(this).find('.kids-group').length > 0) return
+      const cells = $(this).find('.action-button').parent()
+      const heading = text => $('<td class="kids-group"></td>').text(text)
+      cells.has('.drag-only').first().before(heading('Drag a tile onto one of these'))
+      cells.not(':has(.drag-only)').first().before(heading('Tap to change the whole equation'))
     })
   }
 
@@ -356,11 +429,17 @@
     $('.would-help').removeClass('would-help')
     if (!party) return
     probWorkArea.problem.currentProblemsState.forEach((eq, eqIdx) => {
+      const sides = readSides(eq)
+      const terms = sides[0].concat(sides[2] || [])
       for (const name in simplifyFunctionHumanNameMap) {
         let helps = false
-        try {
-          helps = eq.doesSimplifyChange(name)
-        } catch (e) { /* the rule doesn't apply to this expression */ }
+        if (simplifyFunctionHumanNameMap[name] in DRAG_ONLY) {
+          helps = terms.some(term => trySimplifyTerm(term, name))
+        } else {
+          try {
+            helps = eq.doesSimplifyChange(name)
+          } catch (e) { /* the rule doesn't apply to this expression */ }
+        }
         if (helps) {
           $('#problem-buttons-' + eqIdx + ' .action-button')
             .filter((i, b) => b.title === simplifyFunctionHumanNameMap[name])
@@ -440,11 +519,17 @@
     dialog[0].showModal()
   }
 
-  // These two buttons use window.prompt in the bundle
-  function replacePrompts () {
+  // Drag-only buttons explain themselves when tapped, and two others use
+  // window.prompt in the bundle
+  function replaceActions () {
     for (const eq of probWorkArea.problem.currentProblemsState) {
       for (const action of eq.getActions()) {
-        if (action.buttonText === 'Substitute') {
+        if (action.buttonText in DRAG_ONLY) {
+          action.callback = () => {
+            animateTile($('#' + action.id), 'nope')
+            say('Drag a tile onto me!')
+          }
+        } else if (action.buttonText === 'Substitute') {
           action.callback = () => openDialog('What should we swap in? For example: x=y+1', '', text => eq.userSubstitute(text))
         } else if (action.buttonText === 'Edit expression') {
           action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
@@ -480,6 +565,73 @@
     })
   }
 
+  // Drop targets for the drag-only buttons of this tile's own equation. A piece
+  // dragged from inside a tile counts as the whole tile.
+  function addButtonTargets (dragged) {
+    const from = $(dragged).closest('.draggable-term').data('kid')
+    if (!from) return
+    const eq = probWorkArea.problem.currentProblemsState[from.eqIdx]
+    const terms = readSides(eq)[from.side]
+    $('#problem-buttons-' + from.eqIdx + ' .drag-only').each(function () {
+      const stepName = DRAG_ONLY[this.title]
+      if (party) $(this).toggleClass('would-help', trySimplifyTerm(terms[from.i], stepName) !== null)
+      $(this).droppable({
+        hoverClass: 'button-hover',
+        tolerance: 'pointer',
+        greedy: true,
+        drop: () => dropOnButton(eq, from, terms, stepName, $(this))
+      })
+    })
+  }
+
+  function dropOnButton (eq, from, terms, stepName, button) {
+    const before = terms[from.i]
+    const pieces = trySimplifyTerm(before, stepName)
+    if (!pieces) {
+      eq.redraw() // puts the dragged tile back
+      probWorkArea.resetDraggables()
+      animateTile(button, 'nope')
+      say('I can’t change ' + pretty(before.text) + '. Try another tile or button.')
+      return
+    }
+    const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
+    changeSide(eq, from.side, termsToText(newTerms))
+    pieces.forEach((piece, n) => animateTile(sideTiles(from.eqIdx, from.side).eq(from.i + n), 'pop'))
+    if (!celebrated) say(signedText(before) + ' → ' + pretty(termsToText(pieces)))
+  }
+
+  function changeSide (eq, side, newText) {
+    const sides = guis.splitComparison(eq.mathJsExpr).map(String)
+    sides[side] = newText
+    eq.setExpr(math.parse(sides.join(' ')))
+    eq.onModify() // the bundle's own path: redraws, logs for undo, checks for solved
+  }
+
+  // A scrolling board hides whatever leaves its edges, so show a copy of the
+  // tile under the finger instead
+  function startGhost (dragged) {
+    $('.kids-ghost').remove()
+    const board = $(dragged).closest('.too-wide')
+    if (board.length === 0) return
+    const box = dragged.getBoundingClientRect()
+    $('<div class="kids-ghost" aria-hidden="true"></div>')
+      .addClass($(dragged).is('.draggable-term') ? 'draggable-term' : 'draggable-multiplicand')
+      .toggleClass('frosty', $(dragged).is('.frosty'))
+      .attr('style', $(dragged).attr('style'))
+      .css({ width: box.width, height: box.height, fontSize: $(dragged).css('font-size') })
+      .html(dragged.innerHTML)
+      .appendTo('body')
+  }
+
+  function moveGhost (event) {
+    const ghost = $('.kids-ghost')
+    if (ghost.length === 0) return
+    ghost.css({ left: event.clientX - ghost.outerWidth() / 2, top: event.clientY - ghost.outerHeight() / 2 })
+    // the board is what scrolls sideways, so the page needs a nudge to reach the buttons
+    if (event.clientY > window.innerHeight - 40) window.scrollBy(0, 14)
+    else if (event.clientY < 40) window.scrollBy(0, -14)
+  }
+
   function dropOnTile (eq, from, to, terms, matches, event) {
     const { eqIdx, side } = from
     if (!matches) {
@@ -497,11 +649,8 @@
 
     const [first, second] = [Math.min(from.i, to), Math.max(from.i, to)]
     const { side: newSide, result, landed } = combineTerms(terms, from.i, to)
-    const sides = guis.splitComparison(eq.mathJsExpr).map(String)
-    sides[side] = newSide
     const color = party ? HATS[hatFor(terms[to].kind)].color : '#6f86a3'
-    eq.setExpr(math.parse(sides.join(' ')))
-    eq.onModify() // the bundle's own path: redraws, logs for undo, checks for solved
+    changeSide(eq, side, newSide)
 
     if (landed >= 0) animateTile(sideTiles(eqIdx, side).eq(landed), 'pop')
     else puff(event.pageX, event.pageY, color)
@@ -551,9 +700,11 @@
     })
 
     const problemProto = Object.getPrototypeOf(probWorkArea.problem)
-    // The bundle counts 2x - x = 3 as solved; wait until nothing is left to combine
+    // The bundle counts 2x - x = 3 and 4 - 3x = 1 as solved: also ask for a letter
+    // on its own, with nothing left to combine
     wrap(problemProto, 'isProblemSolved', original => function () {
-      return original.apply(this, arguments) && !this.currentProblemsState.some(hasMatches)
+      return original.apply(this, arguments) &&
+        this.currentProblemsState.every(eq => hasLetterAlone(eq) && !hasMatches(eq))
     })
     wrap(problemProto, 'updateSolvedSpan', original => function () {
       original.apply(this, arguments)
@@ -584,6 +735,8 @@
         const table = $(this).closest('.expression-table')
         $('.ui-droppable').not(table.find('.ui-droppable')).droppable('destroy')
         addTileTargets(this)
+        addButtonTargets(this)
+        startGhost(this)
         hideBubble()
       }
     })
@@ -595,18 +748,23 @@
     }, true)
     // A dragged tile stretches a scrolling board, which would then scroll forever:
     // stop at the real ends of the equation
-    $(document).on('drag', () => {
+    $(document).on('drag', event => {
+      moveGhost(event)
       const { board, left } = dragLimit
       if (board.scrollLeft > left) board.scrollLeft = left
       if (board.scrollTop > 0) board.scrollTop = 0
     })
-    $(document).on('dragstop', () => setTimeout(clearDropTargets, 0))
+    $(document).on('dragstop mouseup touchend', () => $('.kids-ghost').remove())
+    $(document).on('dragstop', () => setTimeout(() => {
+      clearDropTargets()
+      updateHints() // back from what helps this tile to what helps any tile
+    }, 0))
   }
 
   function afterDraw () {
     addSliders()
     labelButtons()
-    replacePrompts()
+    replaceActions()
     decorate()
     $('body').toggleClass('no-graph', !hasGraph || ![2, 3].includes(probWorkArea.problem.getVariables().length))
   }

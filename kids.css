@@ -9,6 +9,9 @@ body.kids {
   --button: #2466b8;
   --button-edge: #163f78;
   --button-ink: #fff;
+  --slot: #e2f1ff;
+  --slot-line: #2466b8;
+  --slot-hover: #b5dbff;
   margin: 0;
   padding: 16px clamp(12px, 3vw, 40px) 48px;
   min-height: 100vh;
@@ -64,6 +67,16 @@ body.kids {
 .kids .kid-label small { display: block; font-weight: 400; font-size: 13px; line-height: 1.2; }
 .icons-only .kid-label { display: none; }
 .icons-only .action-button { justify-content: center; }
+
+.kids .action-button.drag-only {
+  color: var(--ink);
+  background: var(--slot);
+  border: 3px dashed var(--slot-line);
+  box-shadow: none;
+}
+.kids .action-button.button-hover, .kids.party .action-button.button-hover { background: var(--slot-hover); transform: scale(1.05); }
+.kids .kids-group { justify-self: start; grid-column: 1 / -1; font-weight: 600; }
+.kids .kids-group ~ td, .kids [id^="problem-buttons-"] td:not(.kids-group) { min-width: 0; }
 
 /* ---- toolbar ---- */
 #kids-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 20px 0 10px; }
@@ -141,6 +154,9 @@ body.kids {
 .kids .hat .trim { fill: #ffd95a; }
 .kids .draggable-term > .hat { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 33px; }
 
+.kids .kids-ghost { position: fixed; z-index: 50; box-sizing: border-box; pointer-events: none; overflow: visible; }
+.kids-ghost mjx-container { margin: 0 !important; }
+
 /* ---- drop targets ---- */
 .kids .ui-droppable { border-style: dashed; }
 .kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: #e2f1ff; border-color: #2466b8; }
@@ -159,6 +175,9 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   --ink: #fff3fb;
   --line: #2d0f48;
   --button: #7a43a8;
+  --slot: #5f2c8a;
+  --slot-line: #c79bea;
+  --slot-hover: #9a62c8;
   --button-edge: #2d0f48;
 }
 .kids.party, .kids.party [id^="problem-expression-"] {
@@ -172,9 +191,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids.party [id^="problem-expression-"] { background-size: 97px 83px, 131px 109px, 113px 127px; }
 /* math and messages sit on solid patches: a dot beside them could read as "times" or a decimal point */
 .kids.party .expression-table { background: var(--board); border-radius: 18px; box-shadow: 0 0 12px 10px var(--board); }
-.kids.party [id^="problem-original-state-"], .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
-.kids.party button, .kids.party .action-button { background: #7a43a8; }
-.kids.party .action-button { box-shadow: 0 5px 0 var(--line); }
+.kids.party [id^="problem-original-state-"], .kids.party .kids-group, .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
+.kids.party button:not(.action-button) { background: #7a43a8; }
 .kids.party #kids-party { background: #ffd95a; color: #35104f; box-shadow: 0 4px 0 #c98a00; }
 .kids.party .action-button.would-help { background: #ffd95a; color: #35104f; box-shadow: 0 5px 0 #c98a00, 0 0 20px #ffd95a; }
 .party .draggable-term { color: #17264d; }
