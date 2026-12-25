@@ -1,23 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>Algebra: a 3 in a party hat, next to an equals sign</title>
+  <title>Algebra: x = 3, with the x in a party hat</title>
   <rect id="ground" width="512" height="512" rx="112" fill="#4a1f6f"/>
-  <g transform="translate(256 256) scale(.86) translate(-272 -265)">
-  <!-- the number -->
-  <path d="M116 282 A66 58 0 1 1 180 344 A70 62 0 1 1 110 412" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- the equals sign -->
-  <path d="M322 312H436M322 394H436" stroke="#ffd95a" stroke-width="48" stroke-linecap="round"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- x -->
+    <path d="M78 286 178 418M178 286 78 418" stroke="#fff" stroke-width="46"/>
+    <!-- equals -->
+    <path d="M236 324H296M236 384H296" stroke="#ffd95a" stroke-width="34"/>
+    <!-- 3 -->
+    <path d="M362 270 A46 42 0 1 1 402 326 A50 47 0 1 1 356 388" stroke="#fff" stroke-width="44"/>
+    <!-- streamers -->
+    <g stroke-width="20">
+      <path d="M212 112 256 80" stroke="#6fd8ff"/>
+      <path d="M238 164 298 148" stroke="#ff7ab8"/>
+      <path d="M250 220 300 230" stroke="#6fd8ff"/>
+      <path d="M62 128 38 96" stroke="#ff7ab8"/>
+    </g>
+  </g>
   <!-- the party hat -->
-  <g transform="rotate(-10 184 210)">
-    <path d="M184 66 262 222Q184 250 106 222Z" fill="#f0287f" stroke="#4a1f6f" stroke-width="14" stroke-linejoin="round" paint-order="stroke"/>
-    <path d="M150 134 226 160M126 184 252 212" stroke="#ffd95a" stroke-width="17" stroke-linecap="round"/>
-    <circle cx="184" cy="62" r="28" fill="#ffd95a"/>
-  </g>
-  <!-- streamers -->
-  <g fill="none" stroke-width="20" stroke-linecap="round">
-    <path d="M262 84 304 52" stroke="#6fd8ff"/>
-    <path d="M292 136 350 120" stroke="#ff7ab8"/>
-    <path d="M304 194 352 204" stroke="#6fd8ff"/>
-    <path d="M94 96 66 62" stroke="#ff7ab8"/>
-  </g>
+  <g transform="rotate(-8 128 180)">
+    <path d="M128 92 204 256Q128 284 52 256Z" fill="#f0287f" stroke="#4a1f6f" stroke-width="14" stroke-linejoin="round" paint-order="stroke"/>
+    <path d="M96 162 166 186M70 216 192 242" stroke="#ffd95a" stroke-width="17" stroke-linecap="round"/>
+    <circle cx="128" cy="88" r="27" fill="#ffd95a"/>
   </g>
 </svg>
