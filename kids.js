@@ -9,6 +9,30 @@
 (function () {
   'use strict'
 
+  // ---------- surviving restricted browsers ----------
+  // The bundle starts on document ready, after this file has run. Without these
+  // fallbacks, one blocked feature stops it before any button is connected.
+
+  // Storage can be blocked in previews and private windows: remember in memory instead
+  try {
+    window.localStorage.getItem('test')
+  } catch (e) {
+    const memory = {}
+    Object.defineProperty(window, 'localStorage', {
+      value: {
+        getItem: key => (key in memory ? memory[key] : null),
+        setItem: (key, value) => { memory[key] = String(value) }
+      }
+    })
+  }
+
+  // The graph library comes from another site: without it, play on with no graph
+  const hasGraph = typeof window.JXG !== 'undefined'
+  if (!hasGraph) {
+    const nothing = { create: () => nothing }
+    window.JXG = { JSXGraph: { initBoard: () => nothing } }
+  }
+
   // Friendly verb for each action button, keyed by the button's existing title.
   // The real name stays visible underneath so children learn the vocabulary.
   const KID_LABELS = {
@@ -343,6 +367,49 @@
     setTimeout(() => party.remove(), 4000)
   }
 
+  // ---------- in-page dialogs (browser popups are blocked in many previews) ----------
+
+  function openDialog (message, startText, onAnswer) {
+    const asking = startText !== undefined
+    const dialog = $('<dialog class="kids-dialog"><p></p>' +
+      (asking ? '<input type="text" autocomplete="off" autocapitalize="off">' : '') +
+      '<div><button type="button" class="ok">OK</button>' +
+      (asking ? '<button type="button" class="cancel">Cancel</button>' : '') +
+      '</div></dialog>')
+    const input = dialog.find('input').val(startText)
+    dialog.find('p').text(message)
+    if (asking) input.attr('aria-label', message)
+    dialog.find('.cancel').on('click', () => dialog[0].close())
+    // not a <form>: sandboxed previews block submitting those
+    const accept = () => {
+      const answer = input.val()
+      dialog[0].close()
+      if (asking && answer.trim()) onAnswer(answer)
+    }
+    dialog.find('.ok').on('click', accept)
+    input.on('keydown', event => {
+      if (event.key !== 'Enter') return
+      event.preventDefault()
+      accept()
+    })
+    dialog.on('close', () => dialog.remove())
+    $('body').append(dialog)
+    dialog[0].showModal()
+  }
+
+  // These two buttons use window.prompt in the bundle
+  function replacePrompts () {
+    for (const eq of probWorkArea.problem.currentProblemsState) {
+      for (const action of eq.getActions()) {
+        if (action.buttonText === 'Substitute') {
+          action.callback = () => openDialog('What should we swap in? For example: x=y+1', '', text => eq.userSubstitute(text))
+        } else if (action.buttonText === 'Edit expression') {
+          action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
+        }
+      }
+    }
+  }
+
   // ---------- drag one tile onto another ----------
 
   function clearDropTargets () {
@@ -410,6 +477,8 @@
   }
 
   function install () {
+    window.alert = message => openDialog(message)
+
     wrap(expression.Expression.prototype, 'redraw', original => function () {
       original.apply(this, arguments)
       if (this.filterText !== undefined && probWorkArea.problem.currentProblemsState.includes(this)) decorate()
@@ -464,8 +533,9 @@
 
   function afterDraw () {
     labelButtons()
+    replacePrompts()
     decorate()
-    $('body').toggleClass('no-graph', ![2, 3].includes(probWorkArea.problem.getVariables().length))
+    $('body').toggleClass('no-graph', !hasGraph || ![2, 3].includes(probWorkArea.problem.getVariables().length))
   }
 
   function remember (key, value) {

@@ -153,6 +153,14 @@ body.kids {
   to { box-shadow: 0 0 26px 9px #6be38c; }
 }
 
+/* ---- dialogs ---- */
+.kids-dialog { max-width: min(620px, 88vw); box-sizing: border-box; padding: 24px; border: 0; border-radius: 24px; background: var(--board); color: var(--ink); }
+.kids-dialog::backdrop { background: rgb(7 26 22 / .6); }
+.kids-dialog p { margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kids-dialog input { width: 100%; box-sizing: border-box; margin-bottom: 18px; padding: 10px 14px; font: inherit; font-size: 22px; border: 3px solid var(--line); border-radius: 12px; }
+.kids-dialog div { display: flex; gap: 12px; }
+.kids .kids-dialog button.ok { background: var(--button); color: #17264d; box-shadow: 0 4px 0 var(--button-edge); }
+
 /* ---- reactions ---- */
 .kids .pop { animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }
 .kids .nope { animation: nope .45s; }
