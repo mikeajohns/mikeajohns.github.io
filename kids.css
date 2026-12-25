@@ -1,0 +1,185 @@
+/* Kids layer for algebra.html. Everything is scoped to body.kids, which kids.js adds. */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+
+body.kids {
+  --sky: #cdeaf8;
+  --board: #ffffff;
+  --ink: #17264d;
+  --line: #9cc8de;
+  --button: #ffc93c;
+  --button-edge: #c98a00;
+  margin: 0;
+  padding: 16px clamp(12px, 3vw, 40px) 48px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--sky);
+  color: var(--ink);
+  font-family: Fredoka, 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  font-size: 18px;
+  transition: background-color .3s, color .3s;
+}
+.kids br { display: none; }
+.kids h1 { font-size: 22px; margin: 32px 0 8px; }
+.kids div:has(> #problem-working-area) > h1 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.kids.no-graph div:has(> #jsxTest) { display: none; }
+.kids #jsxTest { max-width: 100%; background: #fff; border-radius: 16px; }
+
+/* ---- buttons ---- */
+.kids button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 0 var(--line);
+  cursor: pointer;
+}
+.kids button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.kids button:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; }
+.kids #menu { display: flex; flex-wrap: wrap; gap: 10px; }
+.kids #problemSelectionArea { margin: 14px 0; }
+.kids #problemSelectionArea select, .kids #problemSelectionArea input { font: inherit; }
+
+.kids .action-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--button);
+  box-shadow: 0 5px 0 var(--button-edge);
+}
+.kids .action-button:active { box-shadow: 0 2px 0 var(--button-edge); }
+.kids .kid-label b { display: block; line-height: 1.15; }
+.kids .kid-label small { display: block; font-weight: 400; font-size: 13px; line-height: 1.2; }
+.icons-only .kid-label { display: none; }
+.icons-only .action-button { justify-content: center; }
+
+/* ---- toolbar ---- */
+#kids-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 20px 0 10px; }
+#kids-goggles { display: flex; align-items: center; gap: 10px; }
+#kids-goggles svg { width: 46px; fill: #6be38c; stroke: var(--ink); stroke-width: 4; }
+.kids #kids-goggles[aria-pressed="true"] { background: #6be38c; color: #06201a; box-shadow: 0 4px 0 #2b9a4b; }
+#kids-goggles[aria-pressed="true"] svg { fill: #eafff0; stroke: #06201a; }
+#kids-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; flex: 1; }
+#kids-legend li { display: flex; align-items: center; gap: 6px; }
+.frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
+#kids-bubble { min-height: 30px; margin-bottom: 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
+#kids-bubble.showing { opacity: 1; }
+
+/* ---- the board: the bundle lays this out as a table row; stack it instead ---- */
+.kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
+.kids .problem-display-table > tbody > tr { display: flex; flex-direction: column; gap: 18px; margin-bottom: 36px; }
+.kids .problem-display-cell { display: block; padding: 0; }
+.kids [id^="problem-original-state-"] { order: 0; font-size: 16px; }
+.kids [id^="problem-original-state-"]::before { content: 'You started with '; }
+.kids [id^="problem-original-state-"] mjx-container { display: inline-block !important; margin: 0 !important; }
+.kids [id^="problem-expression-"] {
+  order: 1;
+  padding: 44px 16px 24px;
+  background: var(--board);
+  border-radius: 24px;
+  box-shadow: 0 6px 0 var(--line);
+  transition: background-color .3s;
+}
+.kids [id^="problem-expression-"].too-wide { overflow-x: auto; }
+.kids [id^="problem-buttons-"] { order: 2; }
+.kids [id^="problem-buttons-"] table, .kids [id^="problem-buttons-"] tr { display: contents; }
+.kids [id^="problem-buttons-"] tbody { display: grid; gap: 14px 12px; grid-template-columns: repeat(auto-fill, minmax(min(205px, 44%), 1fr)); }
+.kids.icons-only [id^="problem-buttons-"] tbody { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.kids [id^="problem-buttons-"] td { padding: 0; }
+.kids #drop-explainer { display: none; }
+
+/* ---- tiles ---- */
+.kids .expression-table { border: 0; margin: 0 auto; font-size: 25px; }
+.kids .expression-table mjx-container { margin: 0 !important; }
+.kids .side-0, .kids .side-2 { padding: 26px 12px 8px; border-radius: 18px; border: 3px dashed transparent; }
+.kids .draggable-term {
+  position: relative;
+  min-width: 46px;
+  padding: 18px 10px 10px;
+  text-align: center;
+  background: color-mix(in srgb, var(--kind) 13%, #fff);
+  border: 3px solid var(--kind);
+  border-radius: 14px;
+  touch-action: none;
+}
+.kids .draggable-term > table { margin: 0 auto; }
+.kids .draggable-multiplicand {
+  padding: 5px 9px;
+  background: #fff;
+  border-radius: 9px;
+  touch-action: none;
+}
+.kids .table-denom { border-top: 3px solid var(--kind); border-radius: 0 0 9px 9px; }
+.kids .draggable-term.frosty { background: repeating-linear-gradient(135deg, #e3f6ff 0 8px, #f7fdff 8px 16px); border-style: dashed; }
+.kids .draggable-formula-item { cursor: grab; }
+.kids .ui-draggable-dragging { z-index: 20; cursor: grabbing; }
+.kids .hat { display: inline-block; width: 36px; height: 27px; }
+.kids .hat svg { display: block; width: 100%; height: 100%; fill: var(--kind); }
+.kids .hat .trim { fill: #ffd95a; }
+.kids .draggable-term > .hat { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 33px; }
+
+/* ---- drop targets ---- */
+.kids .ui-droppable { border-style: dashed; }
+.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: #fff4cc; border-color: #c98a00; }
+.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: #ffe07a; }
+.kids .draggable-term.ui-droppable { border-style: solid; }
+.kids .match-target { box-shadow: 0 0 0 5px color-mix(in srgb, var(--kind) 40%, transparent); }
+.kids .match-target.tile-hover { background: color-mix(in srgb, var(--kind) 40%, #fff); }
+
+/* ---- goggles ---- */
+.kids.goggles { --sky: #071a16; --board: #0d2b24; --ink: #d7ffe4; --line: #030d0b; }
+.goggles button { background: #16433a; }
+.kids.goggles .action-button { background: #16433a; box-shadow: 0 5px 0 #030d0b; }
+.goggles .action-button:not(.would-help) { opacity: .5; }
+.kids.goggles .action-button.would-help { background: #6be38c; color: #06201a; box-shadow: 0 5px 0 #2b9a4b, 0 0 20px #6be38c; }
+.goggles .draggable-term { color: #17264d; }
+.goggles .draggable-term:not(.can-match) { opacity: .4; }
+.goggles .can-match { animation: glow 1.1s ease-in-out infinite alternate; }
+.goggles .frost-chip { background: #16433a; }
+.goggles #kids-legend .hat svg { fill: color-mix(in srgb, var(--kind) 55%, #fff); }
+.goggles .side-0.ui-droppable, .goggles .side-2.ui-droppable { background: #1d5144; border-color: #6be38c; }
+@keyframes glow {
+  from { box-shadow: 0 0 6px 2px #6be38c; }
+  to { box-shadow: 0 0 26px 9px #6be38c; }
+}
+
+/* ---- reactions ---- */
+.kids .pop { animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }
+.kids .nope { animation: nope .45s; }
+@keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+@keyframes nope { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.puff { position: absolute; z-index: 30; pointer-events: none; }
+.puff i { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--kind); animation: puff .75s ease-out forwards; }
+@keyframes puff {
+  from { transform: rotate(var(--turn)) translateX(0) scale(1.4); }
+  to { transform: rotate(var(--turn)) translateX(80px) scale(0); }
+}
+.hat-party { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.kids .hat-party .hat { position: absolute; top: -50px; width: 52px; height: 39px; animation: fall 2.8s ease-in both; }
+@keyframes fall { to { transform: translateY(110vh) rotate(var(--spin)); } }
+.kids .success-block-message { display: inline-block; padding: 8px 24px; border-radius: 16px; background: #6be38c; color: #06201a; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kids .pop, .kids .nope, .goggles .can-match { animation: none; }
+  .goggles .can-match { box-shadow: 0 0 16px 6px #6be38c; }
+  .hat-party, .puff { display: none; }
+}
+
+@media (max-width: 600px) {
+  .kids [id^="problem-expression-"] { padding: 40px 4px 20px; }
+  .kids .side-0, .kids .side-2 { padding: 24px 2px 6px; }
+  .kids .draggable-term { min-width: 30px; padding: 16px 4px 6px; }
+  .kids .draggable-multiplicand { padding: 3px 5px; }
+  .kids .draggable-term > .hat { width: 34px; height: 26px; margin-left: -17px; top: -17px; }
+  .kids .action-button { padding: 8px; gap: 6px; }
+}

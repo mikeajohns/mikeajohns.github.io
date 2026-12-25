@@ -1,0 +1,511 @@
+/*
+ * Kids layer for algebra.html: party hats, goggles, labelled buttons, and
+ * drag-to-combine.
+ *
+ * This sits on top of the generated bundle and does not modify it. It relies on
+ * these globals that the bundle already exposes: $, math, guis, expression,
+ * probWorkArea, simplifyFunctionHumanNameMap.
+ */
+(function () {
+  'use strict'
+
+  // Friendly verb for each action button, keyed by the button's existing title.
+  // The real name stays visible underneath so children learn the vocabulary.
+  const KID_LABELS = {
+    'Simplify Constants': 'Crunch numbers',
+    'Simplify Multiplies': 'Tidy multiplying',
+    'Multiply Out': 'Share it out',
+    'Simplify Parentheses': 'Unwrap ( )',
+    'Combine Like Terms': 'Match all hats',
+    'Simplify Numerators and Denominators': 'Shrink fractions',
+    'Solve for Quadratic': 'Solve squares',
+    'Order Terms': 'Line up',
+    Undo: 'Go back',
+    Substitute: 'Swap in',
+    'Edit expression': 'Rewrite'
+  }
+
+  // Every kind of term gets its own shape AND color, so color is never the only clue.
+  const HATS = {
+    top: { color: '#1d5fd1', svg: '<path d="M11 5h18v18H11z"/><path d="M4 23h32v5H4z"/><path class="trim" d="M11 17h18v4H11z"/>' },
+    cone: { color: '#d3166b', svg: '<path d="M20 4 32 28H8z"/><circle class="trim" cx="20" cy="5" r="4"/><path class="trim" d="m13 18 14 4-1-3-11-4z"/>' },
+    beanie: { color: '#13793b', svg: '<path d="M6 25a14 14 0 0 1 28 0z"/><path d="M4 24h32v4H4z"/><path class="trim" d="M9 5h22v4H9z"/><path d="M19 7h2v6h-2z"/>' },
+    crown: { color: '#7135d4', svg: '<path d="M5 28V9l8 8 7-13 7 13 8-8v19z"/><circle class="trim" cx="20" cy="22" r="3"/>' },
+    star: { color: '#b8480a', svg: '<path d="m20 2 5 10 11 1-8 7 3 9-11-5-11 5 3-9-8-7 11-1z"/><circle class="trim" cx="20" cy="17" r="3"/>' },
+    cowboy: { color: '#0b7285', svg: '<path d="M12 22c0-20 5-15 8-13 3-2 8-7 8 13z"/><path d="M2 18c8 7 28 7 36 0-1 14-35 14-36 0z"/><path class="trim" d="M12 17h16v3H12z"/>' },
+    bow: { color: '#5a6577', svg: '<path d="m20 17-14-9v18zM20 17l14-9v18z"/><circle class="trim" cx="20" cy="17" r="5"/>' }
+  }
+  const NUMBER = 'number'
+  const GROUP = 'group'
+
+  let hatByKind = {}
+  let goggles = false
+  let celebrated = false
+  let bubbleTimer
+
+  // ---------- understanding terms ----------
+
+  /*
+   * Reads a term as coefficient * variables, e.g. 3*x/4 -> { coef: 3/4, powers: { x: 1 } }.
+   * Returns null when it isn't that simple (e.g. it still contains a sum).
+   */
+  function monomial (node) {
+    if (node.isParenthesisNode) return monomial(node.content)
+    if (node.isConstantNode) return { coef: math.fraction(node.value), powers: {} }
+    if (node.isSymbolNode) return { coef: math.fraction(1), powers: { [node.name]: 1 } }
+    if (!node.isOperatorNode) return null
+    if (node.fn === 'unaryMinus') {
+      const inner = monomial(node.args[0])
+      return inner && { coef: math.unaryMinus(inner.coef), powers: inner.powers }
+    }
+    if (!['*', '/', '^'].includes(node.op)) return null
+    const a = monomial(node.args[0])
+    const b = monomial(node.args[1])
+    if (!a || !b) return null
+    const powers = { ...a.powers }
+    if (node.op === '*') {
+      for (const v in b.powers) powers[v] = (powers[v] || 0) + b.powers[v]
+      return { coef: math.multiply(a.coef, b.coef), powers }
+    }
+    if (Object.keys(b.powers).length > 0) return null
+    if (node.op === '/') {
+      return math.equal(b.coef, 0) ? null : { coef: math.divide(a.coef, b.coef), powers }
+    }
+    const exponent = math.number(b.coef)
+    if (!Number.isInteger(exponent) || exponent < 1 || exponent > 9) return null
+    for (const v in powers) powers[v] *= exponent
+    return { coef: math.pow(a.coef, exponent), powers }
+  }
+
+  // 'x', 'x^2', 'x*y', or NUMBER: two terms can combine exactly when these match
+  function kindOf (mono) {
+    if (!mono) return GROUP
+    if (math.equal(mono.coef, 0)) return NUMBER
+    const vars = Object.keys(mono.powers).sort()
+    if (vars.length === 0) return NUMBER
+    return vars.map(v => v + (mono.powers[v] > 1 ? '^' + mono.powers[v] : '')).join('*')
+  }
+
+  // The terms of one side, in the same order the bundle draws them
+  function readTerms (sideExpr) {
+    const parts = guis.split_formula_operation_terms(sideExpr, guis.PLUS_OPS, false)
+    const terms = []
+    let op = '+'
+    for (const part of parts) {
+      if (guis.PLUS_OPS.includes(part)) {
+        op = part
+        continue
+      }
+      let mono = null
+      try {
+        mono = monomial(part)
+      } catch (e) { /* numbers too awkward to read as fractions: treat as a group */ }
+      const signed = mono && (op === '-' ? math.unaryMinus(mono.coef) : mono.coef)
+      terms.push({ op, text: part.toString(), kind: kindOf(mono), signed })
+    }
+    return terms
+  }
+
+  function readSides (eq) {
+    const parts = guis.splitComparison(eq.mathJsExpr)
+    return parts.length === 3
+      ? { 0: readTerms(parts[0]), 2: readTerms(parts[2]), comparator: parts[1] }
+      : { 0: readTerms(parts[0]) }
+  }
+
+  function coefToText (coef, kind) {
+    const top = Math.abs(coef.n)
+    const bottom = coef.d
+    if (bottom > 1000) { // came from a rounded decimal, so keep it a decimal
+      const value = String(top / bottom)
+      return kind === NUMBER ? value : value + '*' + kind
+    }
+    let text
+    if (kind === NUMBER) text = String(top)
+    else text = top === 1 ? kind : top + '*' + kind
+    return bottom === 1 ? text : text + '/' + bottom
+  }
+
+  /*
+   * Combine terms[from] into terms[to]. Returns the new side as text, what the
+   * result was, and where it landed (-1 if the terms cancelled out).
+   */
+  function combineTerms (terms, from, to) {
+    const total = math.add(terms[from].signed, terms[to].signed)
+    const isZero = math.equal(total, 0)
+    const negative = math.smaller(total, 0)
+    const text = isZero ? '0' : coefToText(total, terms[to].kind)
+    const out = []
+    let landed = -1
+    terms.forEach((term, i) => {
+      if (i === from) return
+      if (i !== to) {
+        out.push(term)
+      } else if (!isZero) {
+        landed = out.length
+        out.push({ op: negative ? '-' : '+', text })
+      }
+    })
+    const side = out.map((t, i) => (i === 0 && t.op === '+' ? '' : t.op + ' ') + t.text).join(' ')
+    return { side: side || '0', result: (negative ? '-' : '') + text, landed }
+  }
+
+  // '3 * x ^ 2' -> '3x²'
+  function pretty (text) {
+    return text.replace(/\s/g, '')
+      .replace(/(\d)\*(?=[a-z])/gi, '$1').replace(/\*/g, '·')
+      .replace(/\^(\d)/g, (m, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d])
+      .replace(/-/g, '−')
+  }
+
+  function signedText (term) {
+    return pretty((term.op === '-' ? '-' : '') + term.text).replace('−−', '')
+  }
+
+  // ---------- hats ----------
+
+  function hatFor (kind) {
+    if (!hatByKind[kind]) {
+      const taken = Object.values(hatByKind)
+      let order
+      if (kind === NUMBER) order = ['top']
+      else if (kind === GROUP) order = ['bow']
+      else if (/\^/.test(kind)) order = ['crown', 'star', 'cowboy', 'beanie', 'cone']
+      else if (/\*/.test(kind)) order = ['star', 'cowboy', 'crown', 'beanie', 'cone']
+      else order = ['cone', 'beanie', 'cowboy', 'star', 'crown']
+      hatByKind[kind] = order.find(h => !taken.includes(h)) || order[0]
+    }
+    return hatByKind[kind]
+  }
+
+  function hatHtml (hat) {
+    return '<span class="hat" aria-hidden="true" style="--kind:' + HATS[hat].color + '">' +
+      '<svg viewBox="0 0 40 30">' + HATS[hat].svg + '</svg></span>'
+  }
+
+  function kindName (kind) {
+    if (kind === NUMBER) return 'numbers'
+    if (kind === GROUP) return 'wrapped up'
+    return pretty(kind)
+  }
+
+  function sideTiles (eqIdx, side) {
+    return $('#problem-expression-' + eqIdx + ' .side-' + side)
+      .find('> table > tbody > tr > .draggable-term')
+  }
+
+  // ---------- decorating what the bundle drew ----------
+
+  function decorate () {
+    const kindsOnBoard = []
+    probWorkArea.problem.currentProblemsState.forEach((eq, eqIdx) => {
+      let sides
+      try {
+        sides = readSides(eq)
+      } catch (e) {
+        console.log('Kids layer could not read expression', eq.toString(), e)
+        return
+      }
+      for (const side of [0, 2]) {
+        const terms = sides[side]
+        const tiles = sideTiles(eqIdx, side)
+        if (!terms || tiles.length !== terms.length) continue
+        terms.forEach((term, i) => {
+          const hat = hatFor(term.kind)
+          if (!kindsOnBoard.includes(term.kind)) kindsOnBoard.push(term.kind)
+          const canMatch = term.kind !== GROUP &&
+            terms.some((other, j) => j !== i && other.kind === term.kind)
+          const tile = tiles.eq(i)
+          tile.children('.hat').remove()
+          tile.prepend(hatHtml(hat))
+            .css('--kind', HATS[hat].color)
+            .toggleClass('frosty', term.signed ? math.smaller(term.signed, 0) : term.op === '-')
+            .toggleClass('can-match', canMatch)
+            .data('kid', { eqIdx, side, i })
+        })
+      }
+    })
+    fitBoards()
+    drawLegend(kindsOnBoard)
+    updateGoggleHints()
+  }
+
+  // Shrink long equations so both sides stay on screen to drag between
+  function fitBoards () {
+    $('[id^="problem-expression-"]').each(function () {
+      const board = $(this).removeClass('too-wide')
+      const table = board.children('.expression-table')
+      if (table.length === 0) return
+      let size = 25
+      table.css('font-size', '')
+      while (table.outerWidth() > board.width() && size > 13) {
+        size -= 2
+        table.css('font-size', size + 'px')
+      }
+      board.toggleClass('too-wide', table.outerWidth() > board.width())
+    })
+  }
+
+  function drawLegend (kinds) {
+    const items = kinds.map(k => '<li>' + hatHtml(hatFor(k)) + '<span></span></li>').join('')
+    const legend = $('#kids-legend').html(items)
+    legend.find('li > span:last-child').each((i, el) => { el.textContent = kindName(kinds[i]) })
+    if ($('.frosty').length > 0) {
+      legend.append('<li><span class="frost-chip" aria-hidden="true"></span>frosty = minus</li>')
+    }
+  }
+
+  function labelButtons () {
+    $('.action-button').each(function () {
+      const realName = this.title
+      if ($(this).find('.kid-label').length > 0) return
+      $(this).find('.material-symbols-outlined').attr('aria-hidden', 'true')
+      const label = $('<span class="kid-label"><b></b><small></small></span>')
+      label.find('b').text(KID_LABELS[realName] || realName)
+      label.find('small').text(KID_LABELS[realName] ? realName : '')
+      $(this).append(label).attr('aria-label', realName)
+    })
+  }
+
+  // ---------- goggles ----------
+
+  function setGoggles (on) {
+    goggles = on
+    $('body').toggleClass('goggles', on)
+    $('#kids-goggles').attr('aria-pressed', String(on))
+    updateGoggleHints()
+    if (!on) return hideBubble()
+    if ($('.can-match').length > 0) {
+      say('Glowing tiles with the same hat can combine. Drag one onto the other!')
+    } else if ($('.would-help').length > 0) {
+      say('No matching hats on the same side. Try a glowing button, or move a tile across.')
+    } else {
+      say('No matching hats on the same side. Try moving a tile across the =.')
+    }
+  }
+
+  // With goggles on, light up the buttons that would change something right now
+  function updateGoggleHints () {
+    $('.would-help').removeClass('would-help')
+    if (!goggles) return
+    probWorkArea.problem.currentProblemsState.forEach((eq, eqIdx) => {
+      for (const name in simplifyFunctionHumanNameMap) {
+        let helps = false
+        try {
+          helps = eq.doesSimplifyChange(name)
+        } catch (e) { /* the rule doesn't apply to this expression */ }
+        if (helps) {
+          $('#problem-buttons-' + eqIdx + ' .action-button')
+            .filter((i, b) => b.title === simplifyFunctionHumanNameMap[name])
+            .addClass('would-help')
+        }
+      }
+    })
+  }
+
+  // ---------- messages and celebrations ----------
+
+  function say (text) {
+    clearTimeout(bubbleTimer)
+    $('#kids-bubble').text(text).addClass('showing')
+    bubbleTimer = setTimeout(hideBubble, 6000)
+  }
+
+  function hideBubble () {
+    clearTimeout(bubbleTimer)
+    $('#kids-bubble').removeClass('showing')
+  }
+
+  function animateTile (tile, className) {
+    tile.addClass(className)
+    setTimeout(() => tile.removeClass(className), 700)
+  }
+
+  function puff (x, y, color) {
+    const cloud = $('<div class="puff" aria-hidden="true"></div>').css({ left: x, top: y, '--kind': color })
+    for (let i = 0; i < 10; i++) cloud.append($('<i></i>').css('--turn', i * 36 + 'deg'))
+    $('body').append(cloud)
+    setTimeout(() => cloud.remove(), 800)
+  }
+
+  function celebrate () {
+    say('Solved! You found it!')
+    const hats = Object.keys(HATS)
+    const party = $('<div class="hat-party" aria-hidden="true"></div>')
+    for (let i = 0; i < 28; i++) {
+      party.append($(hatHtml(hats[i % hats.length])).css({
+        left: Math.random() * 96 + '%',
+        animationDelay: Math.random() * 0.9 + 's',
+        '--spin': (Math.random() * 720 - 360) + 'deg'
+      }))
+    }
+    $('body').append(party)
+    setTimeout(() => party.remove(), 4000)
+  }
+
+  // ---------- drag one tile onto another ----------
+
+  function clearDropTargets () {
+    $('.ui-droppable').each(function () { $(this).droppable('destroy') })
+    $('.match-target').removeClass('match-target')
+  }
+
+  function addTileTargets (dragged) {
+    const from = $(dragged).data('kid')
+    if (!from) return // a multiplier inside a tile, not a whole tile
+    const eq = probWorkArea.problem.currentProblemsState[from.eqIdx]
+    const terms = readSides(eq)[from.side]
+    const kind = terms[from.i].kind
+    sideTiles(from.eqIdx, from.side).each(function (to) {
+      if (to === from.i) return
+      const matches = kind !== GROUP && terms[to].kind === kind
+      $(this).toggleClass('match-target', matches).droppable({
+        hoverClass: 'tile-hover',
+        tolerance: 'pointer',
+        greedy: true,
+        drop: function (event) {
+          dropOnTile(eq, from, to, terms, matches, event)
+        }
+      })
+    })
+  }
+
+  function dropOnTile (eq, from, to, terms, matches, event) {
+    const { eqIdx, side } = from
+    if (!matches) {
+      eq.redraw() // puts the dragged tile back
+      probWorkArea.resetDraggables()
+      animateTile(sideTiles(eqIdx, side).eq(to), 'nope')
+      animateTile(sideTiles(eqIdx, side).eq(from.i), 'nope')
+      say(terms[from.i].kind === GROUP || terms[to].kind === GROUP
+        ? 'This one is still wrapped up. Unwrap it before combining.'
+        : 'Different hats can’t combine. Look for two that match.')
+      return
+    }
+
+    const [first, second] = [Math.min(from.i, to), Math.max(from.i, to)]
+    const { side: newSide, result, landed } = combineTerms(terms, from.i, to)
+    const sides = guis.splitComparison(eq.mathJsExpr).map(String)
+    sides[side] = newSide
+    const color = HATS[hatFor(terms[to].kind)].color
+    eq.setExpr(math.parse(sides.join(' ')))
+    eq.onModify() // the bundle's own path: redraws, logs for undo, checks for solved
+
+    if (landed >= 0) animateTile(sideTiles(eqIdx, side).eq(landed), 'pop')
+    else puff(event.pageX, event.pageY, color)
+
+    if (!celebrated) {
+      const second_ = signedText(terms[second])
+      const sum = signedText(terms[first]) +
+        (second_.startsWith('−') ? ' − ' + second_.slice(1) : ' + ' + second_)
+      say(sum + ' = ' + pretty(result) + (landed < 0 ? '  Poof! They cancel out.' : ''))
+    }
+  }
+
+  // ---------- hooking into the bundle ----------
+
+  function wrap (proto, name, make) {
+    const original = proto[name]
+    proto[name] = make(original)
+  }
+
+  function install () {
+    wrap(expression.Expression.prototype, 'redraw', original => function () {
+      original.apply(this, arguments)
+      if (this.filterText !== undefined && probWorkArea.problem.currentProblemsState.includes(this)) decorate()
+    })
+
+    wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
+      const thing = pretty(arg.toString())
+      original.apply(this, arguments)
+      if (celebrated) return
+      say({
+        '+': 'Took away ' + thing + ' from both sides',
+        '-': 'Added ' + thing + ' to both sides',
+        '*': 'Divided both sides by ' + thing,
+        '/': 'Multiplied both sides by ' + thing
+      }[op])
+    })
+
+    const problemProto = Object.getPrototypeOf(probWorkArea.problem)
+    wrap(problemProto, 'updateSolvedSpan', original => function () {
+      original.apply(this, arguments)
+      const solved = $('.success-block-message').length > 0
+      if (solved && !celebrated) {
+        celebrated = true
+        celebrate()
+      } else if (!solved) {
+        celebrated = false
+      }
+    })
+    wrap(problemProto, 'draw', original => function () {
+      hatByKind = {}
+      celebrated = false
+      setGoggles(false)
+      original.apply(this, arguments)
+      afterDraw()
+    })
+
+    wrap(Object.getPrototypeOf(probWorkArea), 'getDragStartHandler', original => function () {
+      const handler = original.apply(this, arguments)
+      return function () {
+        clearDropTargets() // left over from an earlier drag that was cancelled
+        handler.apply(this, arguments)
+        // the bundle targets every equation's side; keep only this equation's
+        const table = $(this).closest('.expression-table')
+        $('.ui-droppable').not(table.find('.ui-droppable')).droppable('destroy')
+        addTileTargets(this)
+        hideBubble()
+      }
+    })
+    $(window).on('resize', fitBoards)
+    $(document).on('dragstop', () => setTimeout(clearDropTargets, 0))
+  }
+
+  function afterDraw () {
+    labelButtons()
+    decorate()
+    $('body').toggleClass('no-graph', ![2, 3].includes(probWorkArea.problem.getVariables().length))
+  }
+
+  function remember (key, value) {
+    try {
+      if (value === undefined) return window.localStorage.getItem(key)
+      window.localStorage.setItem(key, value)
+    } catch (e) { /* storage is blocked: just don't remember */ }
+    return null
+  }
+
+  function setLabels (on) {
+    $('body').toggleClass('icons-only', !on)
+    $('#kids-labels').attr('aria-expanded', String(on)).text(on ? 'Shrink buttons' : 'Show button names')
+  }
+
+  function buildToolbar () {
+    $('#problem-working-area').before(
+      '<div id="kids-bar">' +
+        '<button type="button" id="kids-goggles" aria-pressed="false">' +
+          '<svg viewBox="0 0 64 30" aria-hidden="true"><path d="M2 12h60" /><circle cx="19" cy="16" r="11"/><circle cx="45" cy="16" r="11"/></svg>' +
+          'Goggles</button>' +
+        '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
+        '<button type="button" id="kids-labels"></button>' +
+      '</div>' +
+      '<div id="kids-bubble" role="status"></div>')
+    $('#kids-goggles').on('click', () => setGoggles(!goggles))
+    $('#kids-labels').on('click', () => {
+      const on = $('body').hasClass('icons-only')
+      setLabels(on)
+      remember('ALGEBRA_BUTTON_LABELS', on ? 'on' : 'off')
+    })
+    setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
+  }
+
+  // Registered after the bundle's own ready handler, so probWorkArea exists by now
+  $(function () {
+    $('body').addClass('kids')
+    buildToolbar()
+    install()
+    probWorkArea.resetDraggables() // pick up the wrapped drag handler
+    afterDraw()
+  })
+})()
