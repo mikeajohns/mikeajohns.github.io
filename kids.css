@@ -6,8 +6,9 @@ body.kids {
   --board: #ffffff;
   --ink: #17264d;
   --line: #9cc8de;
-  --button: #ffc93c;
-  --button-edge: #c98a00;
+  --button: #2466b8;
+  --button-edge: #163f78;
+  --button-ink: #fff;
   margin: 0;
   padding: 16px clamp(12px, 3vw, 40px) 48px;
   min-height: 100vh;
@@ -54,6 +55,7 @@ body.kids {
   min-height: 60px;
   padding: 8px 12px;
   text-align: left;
+  color: var(--button-ink);
   background: var(--button);
   box-shadow: 0 5px 0 var(--button-edge);
 }
@@ -76,7 +78,7 @@ body.kids {
 .kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
 .kids .problem-display-table > tbody > tr { display: flex; flex-direction: column; gap: 18px; margin-bottom: 36px; }
 .kids .problem-display-cell { display: block; padding: 0; }
-.kids [id^="problem-original-state-"] { order: 0; align-self: flex-start; font-size: 16px; }
+.kids [id^="problem-original-state-"] { order: 0; align-self: flex-start; max-width: 100%; overflow-x: auto; font-size: 16px; }
 .kids [id^="problem-original-state-"]::before { content: 'You started with '; }
 .kids [id^="problem-original-state-"] mjx-container { display: inline-block !important; margin: 0 !important; }
 .kids [id^="problem-expression-"] {
@@ -94,6 +96,20 @@ body.kids {
 .kids.icons-only [id^="problem-buttons-"] tbody { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .kids [id^="problem-buttons-"] td { padding: 0; }
 .kids #drop-explainer { display: none; }
+
+/* ---- finger-sized slider for long equations on touch screens ---- */
+.kids-slider { display: none; }
+@media (pointer: coarse), (max-width: 600px) {
+  .kids-slider.needed { display: block; order: 1; padding: 0; }
+  .kids .too-wide { scrollbar-width: none; }
+  .kids .too-wide::-webkit-scrollbar { display: none; }
+}
+.kids-slider input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 48px; margin: 0; background: transparent; cursor: grab; }
+.kids-slider input::-webkit-slider-runnable-track { height: 40px; border-radius: 20px; background: var(--board); box-shadow: inset 0 0 0 3px var(--line); }
+.kids-slider input::-moz-range-track { height: 40px; border-radius: 20px; background: var(--board); box-shadow: inset 0 0 0 3px var(--line); }
+.kids-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 40px; border-radius: 20px; background: #1d5fd1 radial-gradient(circle, #fff 0 3px, transparent 4px) center / 14px 14px no-repeat; }
+.kids-slider input::-moz-range-thumb { width: var(--thumb); height: 40px; border: 0; border-radius: 20px; background: #1d5fd1; }
+.kids-slider input:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; border-radius: 20px; }
 
 /* ---- tiles ---- */
 .kids .expression-table { border: 0; margin: 0 auto; font-size: 25px; }
@@ -127,8 +143,8 @@ body.kids {
 
 /* ---- drop targets ---- */
 .kids .ui-droppable { border-style: dashed; }
-.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: #fff4cc; border-color: #c98a00; }
-.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: #ffe07a; }
+.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: #e2f1ff; border-color: #2466b8; }
+.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: #b5dbff; }
 .kids .draggable-term.ui-droppable { border-style: solid; }
 .kids .draggable-term.tile-hover { background: color-mix(in srgb, var(--tile) 40%, #fff); }
 
@@ -142,6 +158,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   --board: #5f2c8a;
   --ink: #fff3fb;
   --line: #2d0f48;
+  --button: #7a43a8;
+  --button-edge: #2d0f48;
 }
 .kids.party, .kids.party [id^="problem-expression-"] {
   background-image:
@@ -177,7 +195,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids-dialog p { margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kids-dialog input { width: 100%; box-sizing: border-box; margin-bottom: 18px; padding: 10px 14px; font: inherit; font-size: 22px; border: 3px solid var(--line); border-radius: 12px; }
 .kids-dialog div { display: flex; gap: 12px; }
-.kids .kids-dialog button.ok { background: var(--button); color: #17264d; box-shadow: 0 4px 0 var(--button-edge); }
+.kids .kids-dialog button.ok { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
 
 /* ---- reactions ---- */
 .kids .pop { animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }

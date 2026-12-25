@@ -33,6 +33,15 @@
     window.JXG = { JSXGraph: { initBoard: () => nothing } }
   }
 
+  // Without this, phones lay the page out at desktop width and shrink everything
+  if ($('meta[name="viewport"]').length === 0) {
+    $('head').append('<meta name="viewport" content="width=device-width, initial-scale=1">')
+  }
+
+  // Dragging one tile onto another replaces this button. The bundle builds its
+  // buttons from this map after this file has run.
+  delete simplifyFunctionHumanNameMap.combine_like_terms
+
   // Friendly verb for each action button, keyed by the button's existing title.
   // The real name stays visible underneath so children learn the vocabulary.
   const KID_LABELS = {
@@ -40,7 +49,6 @@
     'Simplify Multiplies': 'Tidy multiplying',
     'Multiply Out': 'Share it out',
     'Simplify Parentheses': 'Unwrap ( )',
-    'Combine Like Terms': 'Combine matches',
     'Simplify Numerators and Denominators': 'Shrink fractions',
     'Solve for Quadratic': 'Solve squares',
     'Order Terms': 'Line up',
@@ -73,6 +81,7 @@
   let party = false // hats, colors and hints only show while this is on
   let celebrated = false
   let bubbleTimer
+  let dragLimit
 
   // ---------- understanding terms ----------
 
@@ -282,7 +291,25 @@
         size -= 2
         table.css('font-size', size + 'px')
       }
-      board.toggleClass('too-wide', table.outerWidth() > board.width())
+      const tooWide = table.outerWidth() > board.width()
+      board.toggleClass('too-wide', tooWide)
+      const shown = this.clientWidth / this.scrollWidth
+      board.next('.kids-slider').toggleClass('needed', tooWide).find('input')
+        .prop('max', this.scrollWidth - this.clientWidth)
+        .css('--thumb', Math.max(shown * 100, 25) + '%')
+        .val(this.scrollLeft)
+    })
+  }
+
+  // Phones hide or shrink their own scroll bars, and dragging on a tile moves the
+  // tile, so long equations get a finger-sized slider underneath.
+  function addSliders () {
+    $('[id^="problem-expression-"]').each(function () {
+      const board = this
+      const slider = $('<td class="kids-slider"><input type="range" min="0" step="1" value="0" aria-label="Slide the equation left or right"></td>')
+      const input = slider.find('input')
+      input.on('input', () => { board.scrollLeft = input.val() })
+      $(board).on('scroll', () => input.val(board.scrollLeft)).after(slider)
     })
   }
 
@@ -498,8 +525,10 @@
     window.alert = message => openDialog(message)
 
     wrap(expression.Expression.prototype, 'redraw', original => function () {
+      const scrolled = $(this.filterText).scrollLeft()
       original.apply(this, arguments)
       if (this.filterText !== undefined && probWorkArea.problem.currentProblemsState.includes(this)) decorate()
+      $(this.filterText).scrollLeft(scrolled) // redrawing would jump back to the left end
     })
 
     // One look per move: the hats come off once the equation actually changes
@@ -548,6 +577,8 @@
       const handler = original.apply(this, arguments)
       return function () {
         clearDropTargets() // left over from an earlier drag that was cancelled
+        const board = $(this).closest('[id^="problem-expression-"]')[0]
+        dragLimit = { board, left: board.scrollWidth - board.clientWidth }
         handler.apply(this, arguments)
         // the bundle targets every equation's side; keep only this equation's
         const table = $(this).closest('.expression-table')
@@ -562,10 +593,18 @@
       event.stopImmediatePropagation()
       openDialog(INSTRUCTIONS.join('\n\n'))
     }, true)
+    // A dragged tile stretches a scrolling board, which would then scroll forever:
+    // stop at the real ends of the equation
+    $(document).on('drag', () => {
+      const { board, left } = dragLimit
+      if (board.scrollLeft > left) board.scrollLeft = left
+      if (board.scrollTop > 0) board.scrollTop = 0
+    })
     $(document).on('dragstop', () => setTimeout(clearDropTargets, 0))
   }
 
   function afterDraw () {
+    addSliders()
     labelButtons()
     replacePrompts()
     decorate()
