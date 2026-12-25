@@ -113,6 +113,7 @@
   let celebrated = false
   let bubbleTimer
   let dragLimit
+  let ghostGrip
 
   // ---------- understanding terms ----------
 
@@ -866,26 +867,39 @@
     eq.onModify() // the bundle's own path: redraws, logs for undo, checks for solved
   }
 
-  // A scrolling board hides whatever leaves its edges, so show a copy of the
-  // tile under the finger instead
-  function startGhost (dragged) {
+  // The board can cut off whatever leaves its edges, so what the child sees moving
+  // is a copy that floats above the page. The real one moves along unseen.
+  function startGhost (dragged, event) {
     $('.kids-ghost').remove()
-    const board = $(dragged).closest('.too-wide')
-    if (board.length === 0) return
     const box = dragged.getBoundingClientRect()
-    $('<div class="kids-ghost" aria-hidden="true"></div>')
+    const look = window.getComputedStyle(dragged)
+    const ghost = $('<div class="kids-ghost" aria-hidden="true"></div>')
       .addClass($(dragged).is('.draggable-term') ? 'draggable-term' : 'draggable-multiplicand')
       .toggleClass('frosty', $(dragged).is('.frosty'))
-      .attr('style', $(dragged).attr('style'))
-      .css({ width: box.width, height: box.height, fontSize: $(dragged).css('font-size') })
+      .css({
+        width: box.width,
+        height: box.height,
+        fontSize: look.fontSize,
+        '--kind': look.getPropertyValue('--kind'),
+        '--tile': look.getPropertyValue('--tile')
+      })
       .html(dragged.innerHTML)
       .appendTo('body')
+    ghostGrip = { x: event.clientX - box.left, y: event.clientY - box.top }
+    $('body').addClass('dragging')
+    ghost.css({ left: box.left, top: box.top })
+  }
+
+  function endGhost () {
+    $('.kids-ghost').remove()
+    $('body').removeClass('dragging')
   }
 
   function moveGhost (event) {
     const ghost = $('.kids-ghost')
     if (ghost.length === 0) return
-    ghost.css({ left: event.clientX - ghost.outerWidth() / 2, top: event.clientY - ghost.outerHeight() / 2 })
+    ghost.css({ left: event.clientX - ghostGrip.x, top: event.clientY - ghostGrip.y })
+    if (!$(dragLimit.board).is('.too-wide')) return
     // the board is what scrolls sideways, so the page needs a nudge to reach the buttons
     if (event.clientY > window.innerHeight - 40) window.scrollBy(0, 14)
     else if (event.clientY < 40) window.scrollBy(0, -14)
@@ -997,7 +1011,7 @@
         $('.ui-droppable').not(table.find('.ui-droppable')).droppable('destroy')
         addTileTargets(this)
         addButtonTargets(this)
-        startGhost(this)
+        startGhost(this, arguments[0])
         hideBubble()
       }
     })
@@ -1015,7 +1029,7 @@
       if (board.scrollLeft > left) board.scrollLeft = left
       if (board.scrollTop > 0) board.scrollTop = 0
     })
-    $(document).on('dragstop mouseup touchend', () => $('.kids-ghost').remove())
+    $(document).on('dragstop mouseup touchend touchcancel', endGhost)
     $(document).on('dragstop', () => setTimeout(() => {
       clearDropTargets()
       updateHints() // back from what helps this tile to what helps any tile

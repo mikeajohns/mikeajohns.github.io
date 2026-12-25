@@ -154,7 +154,9 @@ body.kids {
 .kids .hat .trim { fill: #ffd95a; }
 .kids .draggable-term > .hat { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 33px; }
 
-.kids .kids-ghost { position: fixed; z-index: 50; box-sizing: border-box; pointer-events: none; overflow: visible; }
+.kids .kids-ghost { position: fixed; z-index: 50; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 6px 6px rgb(23 38 77 / .35)); }
+.kids .kids-ghost.draggable-multiplicand { color: #17264d; outline: 3px solid var(--tile); }
+.dragging .ui-draggable-dragging { opacity: 0; }
 .kids-ghost mjx-container { margin: 0 !important; }
 
 /* ---- drop targets ---- */
