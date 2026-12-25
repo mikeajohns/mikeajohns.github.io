@@ -64,7 +64,7 @@
     'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
-    'Stuck? Turn on party hat mode. Matching tiles wear matching hats!'
+    'Stuck? Turn on party hat mode. Matching tiles wear matching hats until you make a move.'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
@@ -142,6 +142,14 @@
     return parts.length === 3
       ? { 0: readTerms(parts[0]), 2: readTerms(parts[2]), comparator: parts[1] }
       : { 0: readTerms(parts[0]) }
+  }
+
+  function hasMatches (eq) {
+    const sides = readSides(eq)
+    return [sides[0], sides[2] || []].some(terms => {
+      const kinds = terms.map(t => t.kind).filter(k => k !== GROUP)
+      return new Set(kinds).size < kinds.length
+    })
   }
 
   function coefToText (coef, kind) {
@@ -237,6 +245,7 @@
         console.log('Kids layer could not read expression', eq.toString(), e)
         return
       }
+      eq.kidsLastDrawn = eq.toString()
       for (const side of [0, 2]) {
         const terms = sides[side]
         const tiles = sideTiles(eqIdx, side)
@@ -305,7 +314,7 @@
     $('body').toggleClass('party', on)
     $('#kids-party').attr('aria-pressed', String(on))
     updateHints()
-    if (!on) return hideBubble()
+    if (!on) return celebrated ? undefined : hideBubble()
     if ($('.can-match').length > 0) {
       say('Glowing tiles with the same hat can combine. Drag one onto the other!')
     } else if ($('.would-help').length > 0) {
@@ -493,6 +502,13 @@
       if (this.filterText !== undefined && probWorkArea.problem.currentProblemsState.includes(this)) decorate()
     })
 
+    // One look per move: the hats come off once the equation actually changes
+    wrap(expression.Expression.prototype, 'onModify', original => function () {
+      const changed = this.toString() !== this.kidsLastDrawn
+      original.apply(this, arguments)
+      if (party && changed) setParty(false)
+    })
+
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
       const thing = pretty(arg.toString())
       original.apply(this, arguments)
@@ -506,6 +522,10 @@
     })
 
     const problemProto = Object.getPrototypeOf(probWorkArea.problem)
+    // The bundle counts 2x - x = 3 as solved; wait until nothing is left to combine
+    wrap(problemProto, 'isProblemSolved', original => function () {
+      return original.apply(this, arguments) && !this.currentProblemsState.some(hasMatches)
+    })
     wrap(problemProto, 'updateSolvedSpan', original => function () {
       original.apply(this, arguments)
       const solved = $('.success-block-message').length > 0

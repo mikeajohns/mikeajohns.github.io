@@ -69,14 +69,14 @@ body.kids {
 #kids-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; flex: 1; }
 #kids-legend li { display: flex; align-items: center; gap: 6px; }
 .frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
-#kids-bubble { min-height: 30px; margin-bottom: 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
+#kids-bubble { min-height: 30px; width: fit-content; margin: 0 auto 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
 #kids-bubble.showing { opacity: 1; }
 
 /* ---- the board: the bundle lays this out as a table row; stack it instead ---- */
 .kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
 .kids .problem-display-table > tbody > tr { display: flex; flex-direction: column; gap: 18px; margin-bottom: 36px; }
 .kids .problem-display-cell { display: block; padding: 0; }
-.kids [id^="problem-original-state-"] { order: 0; font-size: 16px; }
+.kids [id^="problem-original-state-"] { order: 0; align-self: flex-start; font-size: 16px; }
 .kids [id^="problem-original-state-"]::before { content: 'You started with '; }
 .kids [id^="problem-original-state-"] mjx-container { display: inline-block !important; margin: 0 !important; }
 .kids [id^="problem-expression-"] {
@@ -143,6 +143,18 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   --ink: #fff3fb;
   --line: #2d0f48;
 }
+.kids.party, .kids.party [id^="problem-expression-"] {
+  background-image:
+    radial-gradient(circle, #ff7ab8 0 5px, transparent 6px),
+    radial-gradient(circle, #ffd95a 0 4px, transparent 5px),
+    radial-gradient(circle, #6fd8ff 0 4px, transparent 5px);
+  background-size: 190px 170px, 230px 210px, 270px 190px;
+  background-position: 20px 30px, 110px 90px, 60px 140px;
+}
+.kids.party [id^="problem-expression-"] { background-size: 97px 83px, 131px 109px, 113px 127px; }
+/* math and messages sit on solid patches: a dot beside them could read as "times" or a decimal point */
+.kids.party .expression-table { background: var(--board); border-radius: 18px; box-shadow: 0 0 12px 10px var(--board); }
+.kids.party [id^="problem-original-state-"], .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
 .kids.party button, .kids.party .action-button { background: #7a43a8; }
 .kids.party .action-button { box-shadow: 0 5px 0 var(--line); }
 .kids.party #kids-party { background: #ffd95a; color: #35104f; box-shadow: 0 4px 0 #c98a00; }
