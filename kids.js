@@ -1,5 +1,5 @@
 /*
- * Kids layer for algebra.html: party hats, goggles, labelled buttons, and
+ * Kids layer for algebra.html: party hat mode, labelled buttons, and
  * drag-to-combine.
  *
  * This sits on top of the generated bundle and does not modify it. It relies on
@@ -40,7 +40,7 @@
     'Simplify Multiplies': 'Tidy multiplying',
     'Multiply Out': 'Share it out',
     'Simplify Parentheses': 'Unwrap ( )',
-    'Combine Like Terms': 'Match all hats',
+    'Combine Like Terms': 'Combine matches',
     'Simplify Numerators and Denominators': 'Shrink fractions',
     'Solve for Quadratic': 'Solve squares',
     'Order Terms': 'Line up',
@@ -61,16 +61,16 @@
   }
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
-    'Same hat? Drag one tile onto the other to combine them.',
-    'Drag a tile across the = to do the opposite to both sides. Grab it by its hat!',
+    'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
+    'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
-    'Stuck? Put on the goggles to see what you can do next.'
+    'Stuck? Turn on party hat mode. Matching tiles wear matching hats!'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
 
   let hatByKind = {}
-  let goggles = false
+  let party = false // hats, colors and hints only show while this is on
   let celebrated = false
   let bubbleTimer
 
@@ -258,7 +258,7 @@
     })
     fitBoards()
     drawLegend(kindsOnBoard)
-    updateGoggleHints()
+    updateHints()
   }
 
   // Shrink long equations so both sides stay on screen to drag between
@@ -298,13 +298,13 @@
     })
   }
 
-  // ---------- goggles ----------
+  // ---------- party hat mode ----------
 
-  function setGoggles (on) {
-    goggles = on
-    $('body').toggleClass('goggles', on)
-    $('#kids-goggles').attr('aria-pressed', String(on))
-    updateGoggleHints()
+  function setParty (on) {
+    party = on
+    $('body').toggleClass('party', on)
+    $('#kids-party').attr('aria-pressed', String(on))
+    updateHints()
     if (!on) return hideBubble()
     if ($('.can-match').length > 0) {
       say('Glowing tiles with the same hat can combine. Drag one onto the other!')
@@ -315,10 +315,10 @@
     }
   }
 
-  // With goggles on, light up the buttons that would change something right now
-  function updateGoggleHints () {
+  // With party hats on, light up the buttons that would change something right now
+  function updateHints () {
     $('.would-help').removeClass('would-help')
-    if (!goggles) return
+    if (!party) return
     probWorkArea.problem.currentProblemsState.forEach((eq, eqIdx) => {
       for (const name in simplifyFunctionHumanNameMap) {
         let helps = false
@@ -362,16 +362,16 @@
   function celebrate () {
     say('Solved! You found it!')
     const hats = Object.keys(HATS)
-    const party = $('<div class="hat-party" aria-hidden="true"></div>')
+    const shower = $('<div class="hat-party" aria-hidden="true"></div>')
     for (let i = 0; i < 28; i++) {
-      party.append($(hatHtml(hats[i % hats.length])).css({
+      shower.append($(hatHtml(hats[i % hats.length])).css({
         left: Math.random() * 96 + '%',
         animationDelay: Math.random() * 0.9 + 's',
         '--spin': (Math.random() * 720 - 360) + 'deg'
       }))
     }
-    $('body').append(party)
-    setTimeout(() => party.remove(), 4000)
+    $('body').append(shower)
+    setTimeout(() => shower.remove(), 4000)
   }
 
   // ---------- in-page dialogs (browser popups are blocked in many previews) ----------
@@ -453,7 +453,9 @@
       animateTile(sideTiles(eqIdx, side).eq(from.i), 'nope')
       say(terms[from.i].kind === GROUP || terms[to].kind === GROUP
         ? 'This one is still wrapped up. Unwrap it before combining.'
-        : 'Different hats can’t combine. Look for two that match.')
+        : party
+          ? 'Different hats can’t combine. Look for two that match.'
+          : 'Those are different kinds, so they can’t combine. Party hat mode can help!')
       return
     }
 
@@ -461,7 +463,7 @@
     const { side: newSide, result, landed } = combineTerms(terms, from.i, to)
     const sides = guis.splitComparison(eq.mathJsExpr).map(String)
     sides[side] = newSide
-    const color = HATS[hatFor(terms[to].kind)].color
+    const color = party ? HATS[hatFor(terms[to].kind)].color : '#6f86a3'
     eq.setExpr(math.parse(sides.join(' ')))
     eq.onModify() // the bundle's own path: redraws, logs for undo, checks for solved
 
@@ -517,7 +519,7 @@
     wrap(problemProto, 'draw', original => function () {
       hatByKind = {}
       celebrated = false
-      setGoggles(false)
+      hideBubble()
       original.apply(this, arguments)
       afterDraw()
     })
@@ -566,14 +568,13 @@
   function buildToolbar () {
     $('#problem-working-area').before(
       '<div id="kids-bar">' +
-        '<button type="button" id="kids-goggles" aria-pressed="false">' +
-          '<svg viewBox="0 0 64 30" aria-hidden="true"><path d="M2 12h60" /><circle cx="19" cy="16" r="11"/><circle cx="45" cy="16" r="11"/></svg>' +
-          'Goggles</button>' +
+        '<button type="button" id="kids-party" aria-pressed="false">' +
+          hatHtml('cone') + 'Party hat mode</button>' +
         '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
         '<button type="button" id="kids-labels"></button>' +
       '</div>' +
       '<div id="kids-bubble" role="status"></div>')
-    $('#kids-goggles').on('click', () => setGoggles(!goggles))
+    $('#kids-party').on('click', () => setParty(!party))
     $('#kids-labels').on('click', () => {
       const on = $('body').hasClass('icons-only')
       setLabels(on)
