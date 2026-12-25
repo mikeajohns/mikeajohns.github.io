@@ -59,6 +59,13 @@
     cowboy: { color: '#0b7285', svg: '<path d="M12 22c0-20 5-15 8-13 3-2 8-7 8 13z"/><path d="M2 18c8 7 28 7 36 0-1 14-35 14-36 0z"/><path class="trim" d="M12 17h16v3H12z"/>' },
     bow: { color: '#5a6577', svg: '<path d="m20 17-14-9v18zM20 17l14-9v18z"/><circle class="trim" cx="20" cy="17" r="5"/>' }
   }
+  const INSTRUCTIONS = [
+    'Get the letter all by itself on one side of the =.',
+    'Same hat? Drag one tile onto the other to combine them.',
+    'Drag a tile across the = to do the opposite to both sides. Grab it by its hat!',
+    'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
+    'Stuck? Put on the goggles to see what you can do next.'
+  ]
   const NUMBER = 'number'
   const GROUP = 'group'
 
@@ -528,6 +535,11 @@
       }
     })
     $(window).on('resize', fitBoards)
+    // capture phase: runs ahead of the bundle's handler, which is attached later than this
+    $('#instructions')[0].addEventListener('click', event => {
+      event.stopImmediatePropagation()
+      openDialog(INSTRUCTIONS.join('\n\n'))
+    }, true)
     $(document).on('dragstop', () => setTimeout(clearDropTargets, 0))
   }
 
