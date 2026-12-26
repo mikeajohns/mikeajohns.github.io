@@ -1152,8 +1152,8 @@
       '<div id="kids-bar">' +
         '<button type="button" id="kids-party" aria-pressed="false">' +
           hatHtml('cone') + 'Hint</button>' +
-        '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
         '<button type="button" id="kids-labels"></button>' +
+        '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
       '</div>' +
       '<div id="kids-bubble" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))

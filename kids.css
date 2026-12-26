@@ -112,9 +112,9 @@ body.kids {
 .kids .kids-group ~ td, .kids [id^="problem-buttons-"] td:not(.kids-group) { min-width: 0; }
 
 /* ---- toolbar ---- */
-#kids-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 20px 0 10px; }
+#kids-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; margin: 20px 0 10px; }
 #kids-party { display: flex; align-items: center; gap: 10px; }
-#kids-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; flex: 1; }
+#kids-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; }
 #kids-legend li { display: flex; align-items: center; gap: 6px; }
 .frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
 #kids-bubble { min-height: 30px; width: fit-content; margin: 0 auto 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
@@ -236,8 +236,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .party .draggable-term { color: #17264d; }
 .party .can-match { animation: glow .8s ease-in-out infinite alternate; }
 .party .frost-chip { background: #e3f6ff; }
-.party #kids-legend { padding: 6px 14px; border-radius: 14px; background: #fff; color: #17264d; flex: 0 1 auto; }
-.party #kids-labels { margin-left: auto; }
+.party #kids-legend { padding: 6px 14px; border-radius: 14px; background: #fff; color: #17264d; }
 .kids.party .side-0.ui-droppable, .kids.party .side-2.ui-droppable { background: #7a43a8; border-color: #ffd95a; }
 .kids.party .side-0.ui-droppable-active, .kids.party .side-2.ui-droppable-active { background: #9a62c8; }
 @keyframes glow {
