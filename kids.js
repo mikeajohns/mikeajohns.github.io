@@ -539,7 +539,7 @@
       return null
     }
 
-    const product = readProduct(node, step === 'tidy')
+    const product = readProduct(node, true) // parts this step doesn't touch keep their look
     for (const pieces of [product.top, product.bottom]) {
       for (let i = 0; i < pieces.length; i++) {
         const text = crunchOnce(math.parse(pieces[i]), step)
@@ -548,8 +548,41 @@
         return productToText(product)
       }
     }
+    return crunchProduct(node, step)
+  }
+
+  // One step between the pieces of a product, without looking inside any of them
+  function crunchProduct (node, step) {
+    const product = readProduct(node, step === 'tidy')
     return PRODUCT_STEPS[step](product) ? productToText(product) : null
   }
+
+  // The pieces of a tile a child can pick up, in the order the bundle draws them
+  function readPieces (node) {
+    const parts = guis.split_formula_operation_terms(node, guis.MULT_OPS, false).map(String)
+    const at = parts.map((part, i) => i).filter(i => !guis.MULT_OPS.includes(parts[i]))
+    const below = i => parts[i - 1] === '/'
+    return { parts, at: at.filter(i => !below(i)).concat(at.filter(below)) }
+  }
+
+  /*
+   * A piece dragged out of a tile: the step happens inside that piece, or else
+   * between it and its neighbors, but never inside a different piece.
+   */
+  function crunchPiece (node, step, piece) {
+    const { parts, at } = readPieces(node)
+    const before = parts[at[piece]]
+    const after = crunchOnce(math.parse(before), step)
+    if (after === null) return { text: crunchProduct(node, step) }
+    const inner = math.parse(after)
+    parts[at[piece]] = isSum(inner) || isMinus(inner) || isProduct(inner) ? '(' + after + ')' : after
+    return {
+      text: productToText(readProduct(math.parse(parts.join(' ')), true)),
+      note: pretty(plainText(before)) + ' → ' + pretty(after)
+    }
+  }
+
+  const plainText = text => withoutParens(math.parse(text)).toString()
 
   const CRUNCH = { crunchMultiply: 'multiply', crunchDivide: 'divide', crunchAdd: 'add' }
 
@@ -563,9 +596,10 @@
 
   /*
    * Runs one of the bundle's simplify steps on terms[i] alone. Returns the terms
-   * that take its place, or null if the step doesn't change it.
+   * that take its place, or null if the step doesn't change it. With piece, a step
+   * that crunches works on that piece of the tile.
    */
-  function simplifyTerm (term, stepName) {
+  function simplifyTerm (term, stepName, piece) {
     const before = math.parse(term.text)
     const inside = withoutParens(before)
     if (stepName === 'simplifyParens' && before.isParenthesisNode) {
@@ -576,9 +610,12 @@
       }))
     }
 
-    let after
+    let after, note
     if (stepName in CRUNCH || stepName === 'tidyMultiply') {
-      const text = crunchOnce(inside, CRUNCH[stepName] || 'tidy')
+      const step = CRUNCH[stepName] || 'tidy'
+      const done = piece === undefined ? { text: crunchOnce(inside, step) } : crunchPiece(inside, step, piece)
+      const text = done.text
+      note = done.note
       if (text === null) {
         const fixed = stepName === 'crunchAdd' ? fixSign(term) : null
         return fixed && [fixed]
@@ -595,7 +632,7 @@
     // Only Unwrap takes parentheses off
     if (before.isParenthesisNode && (stepName in CRUNCH || stepName === 'tidyMultiply') &&
         (isSum(after) || isProduct(after))) {
-      return [{ op: term.op, text: '(' + after.toString() + ')' }]
+      return [{ op: term.op, text: '(' + after.toString() + ')', note }]
     }
 
     let op = term.op
@@ -603,13 +640,13 @@
       op = op === '-' ? '+' : '-'
       after = withoutParens(after.args[0])
     }
-    if (!isSum(after)) return [{ op, text: after.toString() }]
+    if (!isSum(after)) return [{ op, text: after.toString(), note }]
     return op === '-' ? [{ op, text: '(' + after.toString() + ')' }] : readTerms(after)
   }
 
-  function trySimplifyTerm (term, stepName) {
+  function trySimplifyTerm (term, stepName, piece) {
     try {
-      return simplifyTerm(term, stepName)
+      return simplifyTerm(term, stepName, piece)
     } catch (e) {
       console.log('Could not apply', stepName, 'to', term.text, e)
       return null
@@ -1071,33 +1108,43 @@
     })
   }
 
-  // Drop targets for the drag-only buttons of this tile's own equation. A piece
-  // dragged from inside a tile counts as the whole tile.
+  // Which piece of its tile this is, or undefined for a whole tile
+  function pieceOf (dragged, term) {
+    if (!$(dragged).is('.draggable-multiplicand')) return undefined
+    const pieces = $(dragged).closest('.draggable-term').find('.draggable-multiplicand')
+    const known = readPieces(withoutParens(math.parse(term.text))).at.length
+    return pieces.length === known ? pieces.index(dragged) : undefined
+  }
+
+  // Drop targets for the drag-only buttons of this tile's own equation
   function addButtonTargets (dragged) {
     const from = $(dragged).closest('.draggable-term').data('kid')
     if (!from) return
     const eq = probWorkArea.problem.currentProblemsState[from.eqIdx]
     const terms = readSides(eq)[from.side]
+    const piece = pieceOf(dragged, terms[from.i])
     $('#problem-buttons-' + from.eqIdx + ' .drag-only').each(function () {
       const stepName = DRAG_ONLY[this.title]
-      if (party) $(this).toggleClass('would-help', trySimplifyTerm(terms[from.i], stepName) !== null)
+      if (party) $(this).toggleClass('would-help', trySimplifyTerm(terms[from.i], stepName, piece) !== null)
       $(this).droppable({
         hoverClass: 'button-hover',
         tolerance: 'pointer',
         greedy: true,
-        drop: () => dropOnButton(eq, from, terms, stepName, $(this))
+        drop: () => dropOnButton(eq, from, terms, stepName, $(this), piece)
       })
     })
   }
 
-  function dropOnButton (eq, from, terms, stepName, button) {
+  function dropOnButton (eq, from, terms, stepName, button, piece) {
     const before = terms[from.i]
-    const pieces = trySimplifyTerm(before, stepName)
+    const pieces = trySimplifyTerm(before, stepName, piece)
     if (!pieces) {
       eq.redraw() // puts the dragged tile back
       probWorkArea.resetDraggables()
       animateTile(button, 'nope')
-      say('I can’t change ' + pretty(before.text) + '. Try another tile or button.')
+      const { parts, at } = readPieces(withoutParens(math.parse(before.text)))
+      const part = piece === undefined ? before.text : plainText(parts[at[piece]])
+      say('I can’t change ' + pretty(part) + '. Try another tile or button.')
       return
     }
     const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
