@@ -78,6 +78,7 @@
     'Solve for Quadratic': 'Solve Squares',
     'Order Terms': 'Line Up',
     Undo: 'Go Back',
+    'Copy Equation': 'Copy It',
     Substitute: 'Swap In',
     'Edit expression': 'Rewrite'
   }
@@ -109,6 +110,7 @@
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
+    'Two equations? Get a letter alone in one and tap Copy It. Then tap Swap In on the other.',
     'Stuck? Tap Hint. Matching tiles wear matching hats until you make a move.'
   ]
   const NUMBER = 'number'
@@ -120,6 +122,7 @@
   let bubbleTimer
   let dragLimit
   let ghostGrip
+  let copied = '' // stands in for the clipboard where the browser won't let us read it
 
   // ---------- understanding terms ----------
 
@@ -770,6 +773,10 @@
             .addClass('would-help')
         }
       }
+      if (probWorkArea.problem.currentProblemsState.length < 2) return
+      const buttons = $('#problem-buttons-' + eqIdx + ' .action-button')
+      buttons.filter('[title="Copy Equation"]').toggleClass('would-help', asRule(eq) !== null)
+      buttons.filter('[title="Substitute"]').toggleClass('would-help', whyNoSwap(eq, copied) === null)
     })
   }
 
@@ -888,11 +895,119 @@
             say('Drag a tile onto me!')
           }
         } else if (action.buttonText === 'Substitute') {
-          action.callback = () => openDialog('What should we swap in? For example: x=y+1', '', text => eq.userSubstitute(text))
+          action.callback = () => readClipboard().then(text => swapIn(eq, text, $('#' + action.id)))
+        } else if (action.buttonText === 'Copy Equation') {
+          action.callback = () => copyEquation(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
           action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
         }
       }
+    }
+  }
+
+  // ---------- copy an equation, then swap it into another ----------
+
+  // The buttons are built from getActions, so this has to be in place before the
+  // bundle draws its first problem
+  wrap(expression.Expression.prototype, 'getActions', original => function () {
+    const isNew = this.actions === undefined
+    const actions = original.apply(this, arguments)
+    if (isNew) {
+      const GuiAction = actions[0].constructor
+      const at = actions.findIndex(action => action.buttonText === 'Substitute')
+      actions.splice(at, 0, new GuiAction('content_copy', '', 'Copy Equation', () => {}))
+    }
+    return actions
+  })
+
+  const mentions = (node, letter) => node.filter(n => n.isSymbolNode && n.name === letter).length > 0
+
+  // 'x = 3 - y' when one side is just a letter that the other side doesn't use, else null
+  function asRule (eq) {
+    const [left, comparator, right] = guis.splitComparison(eq.mathJsExpr)
+    if (right === undefined || comparator !== '==') return null
+    for (const [side, other] of [[left, right], [right, left]]) {
+      const letter = withoutParens(side)
+      if (letter.isSymbolNode && !mentions(other, letter.name)) return letter.name + ' = ' + withoutParens(other)
+    }
+    return null
+  }
+
+  // Reads 'x = 3 - y' back in. Anything else someone may have copied gives null.
+  function readRule (text) {
+    const match = /^\s*([a-z])\s*==?([^=<>]{1,200})$/i.exec(text)
+    if (!match) return null
+    try {
+      const value = math.parse(match[2].trim().replace(/−/g, '-').replace(/·/g, '*'))
+      const functions = ['sqrt', 'addSubtract'] // the ones Solve Squares writes
+      const isAlgebra = node => node.isConstantNode
+        ? !isNaN(node.value)
+        : node.isSymbolNode
+          ? node.name.length === 1 || functions.includes(node.name)
+          : node.isFunctionNode ? functions.includes(node.fn.name) : node.isOperatorNode || node.isParenthesisNode
+      if (value.filter(node => !isAlgebra(node)).length > 0 || mentions(value, match[1])) return null
+      return { letter: match[1], value: value.toString() }
+    } catch (e) {
+      return null
+    }
+  }
+
+  function copyEquation (eq, button) {
+    const text = asRule(eq)
+    if (!text) {
+      animateTile(button, 'nope')
+      say('Get a letter all by itself first, like x = 3 − y. Then you can copy it.')
+      return
+    }
+    writeClipboard(text)
+    updateHints()
+    say('Copied ' + spacedText(text) + '. Now tap Swap In on another equation!')
+  }
+
+  // Why this text can't be swapped into this equation, or null if it can
+  function whyNoSwap (eq, text) {
+    const rule = readRule(text)
+    if (!rule) return 'Nothing to swap in yet. Get a letter by itself, then tap Copy It.'
+    if (!mentions(eq.mathJsExpr, rule.letter)) return 'There’s no ' + rule.letter + ' in this equation to swap.'
+    const own = asRule(eq) && readRule(asRule(eq))
+    if (own && own.letter === rule.letter && own.value === rule.value) return 'That’s this same equation! Swap it into a different one.'
+    return null
+  }
+
+  function swapIn (eq, text, button) {
+    const problem = whyNoSwap(eq, text)
+    if (problem) {
+      animateTile(button, 'nope')
+      say(problem)
+      return
+    }
+    const { letter, value } = readRule(text)
+    eq.userSubstitute(letter + '=' + value)
+    if (!celebrated) say('Swapped ' + letter + ' for ' + pretty(value))
+  }
+
+  const spacedText = text => pretty(text).replace(/==?/, ' = ')
+
+  function writeClipboard (text) {
+    copied = text
+    const oldWay = () => {
+      const box = $('<textarea readonly></textarea>').val(text).css({ position: 'fixed', top: 0, opacity: 0 }).appendTo('body')
+      box[0].select()
+      document.execCommand('copy')
+      box.remove()
+    }
+    try {
+      navigator.clipboard.writeText(text).catch(oldWay)
+    } catch (e) { // not offered on this page
+      oldWay()
+    }
+  }
+
+  function readClipboard () {
+    try {
+      return navigator.clipboard.readText().catch(() => copied)
+    } catch (e) {
+      return Promise.resolve(copied)
     }
   }
 
@@ -1226,7 +1341,7 @@
   // Each tab shows its equation as it is now, so the others can be read while solving one
   function updateTabs () {
     probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
-      const text = pretty(eq.toString()).replace('==', ' = ')
+      const text = spacedText(eq.toString())
       $('#kids-tabs').children().eq(i).attr('title', text).find('span').text(text)
     })
   }
