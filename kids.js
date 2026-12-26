@@ -56,21 +56,19 @@
   for (const name in otherButtons) delete simplifyFunctionHumanNameMap[name]
   Object.assign(simplifyFunctionHumanNameMap, {
     crunchMultiply: 'Multiply Numbers',
-    crunchDivide: 'Divide Numbers',
-    crunchAdd: 'Add or Subtract',
-    crunchDelete: 'Cancel or Remove'
+    crunchDivide: 'Divide or Cancel',
+    crunchAdd: 'Add or Subtract'
   }, otherButtons)
   Object.assign(simplifyFunctionIconMap, {
-    crunchMultiply: '×', crunchDivide: '÷', crunchAdd: '+', crunchDelete: 'delete'
+    crunchMultiply: '×', crunchDivide: '÷', crunchAdd: '+'
   })
 
   // Friendly verb for each action button, keyed by the button's existing title.
   // The real name stays visible underneath so children learn the vocabulary.
   const KID_LABELS = {
     'Multiply Numbers': 'Crunch multiply',
-    'Divide Numbers': 'Crunch divide',
+    'Divide or Cancel': 'Crunch divide',
     'Add or Subtract': 'Crunch add',
-    'Cancel or Remove': 'Crunch delete',
     'Simplify Multiplies': 'Tidy multiplying',
     'Multiply Out': 'Share it out',
     'Simplify Parentheses': 'Unwrap ( )',
@@ -85,9 +83,8 @@
   // buttons are tapped and act on the whole equation.
   const DRAG_ONLY = {
     'Multiply Numbers': 'crunchMultiply',
-    'Divide Numbers': 'crunchDivide',
+    'Divide or Cancel': 'crunchDivide',
     'Add or Subtract': 'crunchAdd',
-    'Cancel or Remove': 'crunchDelete',
     'Simplify Multiplies': 'simplify_multiplies',
     'Multiply Out': 'multiplyOut',
     'Simplify Parentheses': 'simplifyParens'
@@ -336,9 +333,19 @@
         pieces.splice(spots[1], 1)
         return true
       }
-      return false
+      const { top } = product
+      if (top.length < 2) return false
+      if (top.some(piece => numberIn(piece) === 0)) { // 0 * x -> 0
+        product.top = ['0']
+        product.minus = false
+        return true
+      }
+      const one = top.findIndex(piece => numberIn(piece) === 1) // 1 * x -> x
+      if (one >= 0) top.splice(one, 1)
+      return one >= 0
     },
-    divide ({ top, bottom }) {
+    divide (product) {
+      const { top, bottom } = product
       for (let i = 0; i < top.length; i++) {
         for (let j = 0; j < bottom.length; j++) {
           const plusMinus = /^addSubtract\((.*)\)$/.exec(top[i]) // ±8 / 4 -> ±2
@@ -355,23 +362,17 @@
           return true
         }
       }
-      return false
-    },
-    add: () => false,
-    delete (product) {
-      const { top, bottom } = product
-      if (top.some(piece => numberIn(piece) === 0) && top.length + bottom.length > 1 &&
-          !bottom.some(piece => numberIn(piece) === 0)) {
-        Object.assign(product, { minus: false, top: ['0'], bottom: [] })
+      const one = bottom.findIndex(piece => numberIn(piece) === 1) // x / 1 -> x
+      if (one >= 0) {
+        bottom.splice(one, 1)
         return true
       }
-      for (const pieces of [bottom, top]) {
-        const one = pieces.findIndex(piece => numberIn(piece) === 1)
-        if (one >= 0 && (pieces === bottom || top.length > 1)) {
-          pieces.splice(one, 1)
-          return true
-        }
+      if (top.length === 1 && numberIn(top[0]) === 0 && bottom.length > 0 &&
+          !bottom.some(piece => numberIn(piece) === 0)) { // 0 / x -> 0
+        Object.assign(product, { minus: false, bottom: [] })
+        return true
       }
+      // x ^ 3 / x -> x ^ 2, one matching pair at a time
       for (let i = 0; i < top.length; i++) {
         const j = bottom.findIndex(piece => readPower(piece).base === readPower(top[i]).base)
         if (j < 0 || numberIn(top[i]) === 0) continue
@@ -383,7 +384,8 @@
         return true
       }
       return false
-    }
+    },
+    add: () => false
   }
 
   // A term that needs no multiplying or dividing before it can be added
@@ -395,6 +397,8 @@
 
   function crunchSum (terms, step) {
     if (step === 'add') {
+      const rest = terms.filter(term => numberIn(term.text) !== 0) // x + 0 -> x
+      if (rest.length < terms.length) return termsToText(rest) || '0'
       for (let to = 0; to < terms.length; to++) {
         for (let from = to + 1; from < terms.length; from++) {
           if (terms[from].kind !== terms[to].kind || !readyToAdd(terms[from]) || !readyToAdd(terms[to])) continue
@@ -402,15 +406,11 @@
         }
       }
     }
-    if (step === 'delete') {
-      const rest = terms.filter(term => numberIn(term.text) !== 0)
-      if (rest.length < terms.length) return termsToText(rest) || '0'
-    }
     return null
   }
 
   /*
-   * Does one multiply, divide, add or delete somewhere in this expression, working
+   * Does one multiply, divide or add somewhere in this expression, working
    * from the innermost parentheses out. Returns the new text, or null if there is
    * nothing for that step to do.
    */
@@ -425,7 +425,7 @@
       if (node.fn.name === 'sqrt' && step === 'multiply' && value !== null && Number.isInteger(Math.sqrt(value))) {
         return String(Math.sqrt(value)) // 5 * 5 = 25, so sqrt(25) = 5
       }
-      return node.fn.name === 'addSubtract' && step === 'delete' && value === 0 ? '0' : null
+      return node.fn.name === 'addSubtract' && step === 'add' && value === 0 ? '0' : null
     }
 
     if (isSum(node)) {
@@ -472,7 +472,7 @@
     return PRODUCT_STEPS[step](product) ? productToText(product) : null
   }
 
-  const CRUNCH = { crunchMultiply: 'multiply', crunchDivide: 'divide', crunchAdd: 'add', crunchDelete: 'delete' }
+  const CRUNCH = { crunchMultiply: 'multiply', crunchDivide: 'divide', crunchAdd: 'add' }
 
   function canCrunch (eq) {
     const sides = readSides(eq)
