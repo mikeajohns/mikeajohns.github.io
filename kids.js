@@ -821,10 +821,18 @@
     else if (!celebrated) hideBubble()
   }
 
+  const isSolved = () => $('.success-block-message').length > 0
+
   // Only about what the child can see: a phone hides the other equations of a system
   function sayHint () {
     const shown = $('.problem-display-table > tbody > tr:not(.tab-hidden)')
-    if (shown.find('.can-match.is-zero').length > 0) {
+    const eqs = probWorkArea.problem.currentProblemsState
+    const rest = eqs.filter((eq, i) => shown.find('#problem-expression-' + i).length > 0)
+    if (isSolved()) {
+      say('Solved! Nothing left to do. Tap New Problem for another one!')
+    } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
+      say('Nothing left to simplify here! Work on the other equation now.')
+    } else if (shown.find('.can-match.is-zero').length > 0) {
       say('Zero goes with anything! Drag the 0 onto any tile on its side.')
     } else if (shown.find('.can-match').length > 0) {
       say('Glowing tiles with the same hat can combine. Drag one onto the other!')
@@ -840,7 +848,7 @@
   // With party hats on, light up the buttons that would change something right now
   function updateHints () {
     $('.would-help').removeClass('would-help')
-    if (!party) return
+    if (!party || isSolved()) return
     probWorkArea.problem.currentProblemsState.forEach((eq, eqIdx) => {
       const sides = readSides(eq)
       const terms = sides[0].concat(sides[2] || [])
@@ -1304,7 +1312,8 @@
     })
     wrap(problemProto, 'updateSolvedSpan', original => function () {
       original.apply(this, arguments)
-      const solved = $('.success-block-message').length > 0
+      const solved = isSolved()
+      $('[id^="problem-expression-"]').toggleClass('solved', solved)
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
