@@ -1177,6 +1177,7 @@
     activeTab = i
     const eqs = probWorkArea.problem.currentProblemsState
     const tabbed = phone.matches && eqs.length > 1
+    $('body').toggleClass('tabbed', tabbed)
     $('.problem-display-table > tbody > tr').each(function (row) {
       $(this).toggleClass('tab-hidden', tabbed && row !== activeTab)
     })
@@ -1195,10 +1196,13 @@
           showTab(i)
           if (party) sayHint()
           else if (!celebrated) hideBubble()
+          // tabs at the top leave the most room for the equation and its buttons
+          const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          tabs[0].scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
         })
         .find('b').text(i + 1)
     })
-    $('.problem-display-table').before(tabs)
+    $('#kids-bubble').before(tabs) // messages stay in view below the tabs
     updateTabs()
     showTab(0)
   }
