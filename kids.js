@@ -182,7 +182,7 @@
         mono = monomial(part)
       } catch (e) { /* numbers too awkward to read as fractions: treat as a group */ }
       const signed = mono && (op === '-' ? math.unaryMinus(mono.coef) : mono.coef)
-      terms.push({ op, text: part.toString(), kind: kindOf(mono), signed })
+      terms.push({ op, text: part.toString(), kind: kindOf(mono), signed, first: terms.length === 0 })
     }
     return terms
   }
@@ -286,6 +286,34 @@
   const isMinus = node => node.isOperatorNode && node.fn === 'unaryMinus'
   const isProduct = node => node.isOperatorNode && ['*', '/'].includes(node.op)
   const tidyNumber = value => String(Number(value.toFixed(10)))
+
+  // Takes off the minus an expression starts with: -3 -> 3, (-2) * x -> 2 * x. Else null.
+  function dropMinus (node) {
+    node = withoutParens(node)
+    if (isMinus(node)) return node.args[0]
+    if (node.isConstantNode && node.value < 0) return math.parse(String(-node.value))
+    if (!isProduct(node)) return null
+    const start = dropMinus(node.args[0])
+    return start && new math.OperatorNode(node.op, node.fn, [start, node.args[1]])
+  }
+
+  // -(-3) * x -> 3 * x, or null if it doesn't start with two minuses
+  function fixDoubleMinus (node) {
+    node = withoutParens(node)
+    if (isMinus(node)) return dropMinus(node.args[0])
+    if (!isProduct(node)) return null
+    const start = fixDoubleMinus(node.args[0])
+    return start && new math.OperatorNode(node.op, node.fn, [start, node.args[1]])
+  }
+
+  // 5 - -3 -> 5 + 3 and 5 + -3 -> 5 - 3. Only between terms: x = -3 is fine as it is.
+  function fixSign (term) {
+    const rest = term.first ? null : dropMinus(math.parse(term.text))
+    if (rest === null) return null
+    return term.op === '-'
+      ? { op: '+', text: rest.toString(), note: 'Taking away a negative is the same as adding!' }
+      : { op: '-', text: rest.toString(), note: 'Adding a negative is the same as taking away!' }
+  }
 
   // The number a piece of a product stands for, or null. (-3) has had its sign taken off.
   function numberIn (text) {
@@ -445,6 +473,8 @@
 
   function crunchSum (terms, step) {
     if (step === 'add') {
+      const signed = terms.findIndex(term => fixSign(term) !== null)
+      if (signed >= 0) return termsToText(terms.map((term, i) => i === signed ? fixSign(term) : term))
       const rest = terms.filter(term => numberIn(term.text) !== 0) // x + 0 -> x
       if (rest.length < terms.length) return termsToText(rest) || '0'
       for (let to = 0; to < terms.length; to++) {
@@ -465,6 +495,7 @@
   function crunchOnce (node, step) {
     node = withoutParens(node)
     if (node.isConstantNode || node.isSymbolNode) return null
+    if (step === 'add' && fixDoubleMinus(node)) return fixDoubleMinus(node).toString()
 
     if (node.isFunctionNode) {
       const inside = crunchOnce(node.args[0], step)
@@ -548,7 +579,10 @@
     let after
     if (stepName in CRUNCH || stepName === 'tidyMultiply') {
       const text = crunchOnce(inside, CRUNCH[stepName] || 'tidy')
-      if (text === null) return null
+      if (text === null) {
+        const fixed = stepName === 'crunchAdd' ? fixSign(term) : null
+        return fixed && [fixed]
+      }
       after = withoutParens(math.parse(text))
     } else {
       const expr = new expression.Expression(term.text)
@@ -592,7 +626,7 @@
   }
 
   function signedText (term) {
-    return pretty((term.op === '-' ? '-' : '') + term.text).replace('−−', '')
+    return pretty((term.op === '-' ? '-' : '') + term.text).replace(/^−−/, '')
   }
 
   // ---------- hats ----------
@@ -1069,7 +1103,7 @@
     const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
     changeSide(eq, from.side, termsToText(newTerms))
     pieces.forEach((piece, n) => animateTile(sideTiles(from.eqIdx, from.side).eq(from.i + n), 'pop'))
-    if (!celebrated) say(signedText(before) + ' → ' + pretty(termsToText(pieces)))
+    if (!celebrated) say(pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces)))
   }
 
   function changeSide (eq, side, newText) {
