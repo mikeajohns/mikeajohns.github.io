@@ -1120,10 +1120,61 @@
     setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
   }
 
+  // ---------- the new problem form ----------
+
+  /*
+   * Big tap buttons standing in for a list box or number box. The real control is
+   * hidden but still holds the answer, so the bundle reads it as it always has.
+   */
+  function addChoices (control, title, values) {
+    control = $(control).addClass('kids-hidden')
+    const choices = $('<div class="kids-choices" role="group"></div>').attr('aria-label', title)
+    values.forEach(value => {
+      $('<button type="button"></button>').text(value).appendTo(choices)
+        .on('click', () => {
+          control.val(value).trigger('change')
+          showChosen()
+        })
+    })
+    const showChosen = () => choices.children().each(function () {
+      $(this).attr('aria-pressed', String(this.textContent === String(control.val())))
+    })
+    // a sibling of the label, not inside it, so tapping the title can't press a button
+    control.closest('label').wrap('<div class="kids-field"></div>').after(choices)
+    return showChosen
+  }
+
+  function setUpForm () {
+    const options = select => $(select).find('option').map((i, option) => option.text).get()
+    const showChosen = []
+    for (const [id, title] of [['#selectType', 'Problem Type'], ['#selectDifficulty', 'Difficulty']]) {
+      const select = $(id + ' select')
+      $(id).prepend($('<span></span>').text(title))
+      showChosen.push(addChoices(select, title, options(select)))
+    }
+    showChosen.push(addChoices('#numManualEntries', 'Number of entries', [1, 2, 3, 4]))
+    $('#checkManualEntryCB').attr('role', 'switch')
+
+    const original = probWorkArea.updateNewProblemForm
+    probWorkArea.updateNewProblemForm = function () {
+      original.apply(this, arguments)
+      $('#problemSelectionArea').toggleClass('open', Boolean(this.enteringData))
+      $('.kids-field').each(function () {
+        $(this).toggleClass('off', $(this).children('label')[0].style.display === 'none')
+      })
+      showChosen.forEach(show => show())
+      $('.manual-entry-texts').each(function (i) {
+        $(this).attr({ placeholder: '2*x + 3 = 7', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Equation ' + (i + 1) })
+      })
+    }
+    probWorkArea.updateNewProblemForm()
+  }
+
   // Registered after the bundle's own ready handler, so probWorkArea exists by now
   $(function () {
     $('body').addClass('kids')
     buildToolbar()
+    setUpForm()
     install()
     probWorkArea.resetDraggables() // pick up the wrapped drag handler
     afterDraw()
