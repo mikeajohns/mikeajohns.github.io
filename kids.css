@@ -270,10 +270,23 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .hat-party { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 .kids .hat-party .hat { position: absolute; top: -50px; width: 52px; height: 39px; animation: fall 2.8s ease-in both; }
 @keyframes fall { to { transform: translateY(110vh) rotate(var(--spin)); } }
-.kids .success-block-message { display: inline-block; padding: 8px 24px; border-radius: 16px; background: #6be38c; color: #06201a; }
+/* "Solved!" sits faintly over the equation; the message line above says it out loud */
+.kids .success-block-message { display: none; }
+.kids [id^="problem-expression-"].solved { position: relative; }
+.kids [id^="problem-expression-"].solved::after {
+  content: 'Solved!';
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(60px, 17vw, 110px); font-weight: 600; line-height: 1;
+  color: #0f9d4a; opacity: .26; transform: rotate(-6deg);
+  pointer-events: none;
+  animation: solved .5s ease-out;
+}
+.kids.party [id^="problem-expression-"].solved::after { color: #6be38c; opacity: .4; }
+@keyframes solved { from { opacity: 0; transform: rotate(-6deg) scale(.6); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .kids .pop, .kids .nope, .party .can-match { animation: none; }
+  .kids .pop, .kids .nope, .party .can-match, .kids .solved::after { animation: none; }
   .party .can-match { box-shadow: 0 0 16px 6px #ffd95a; }
   .hat-party, .puff { display: none; }
 }

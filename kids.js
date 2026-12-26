@@ -1305,6 +1305,7 @@
     wrap(problemProto, 'updateSolvedSpan', original => function () {
       original.apply(this, arguments)
       const solved = $('.success-block-message').length > 0
+      $('[id^="problem-expression-"]').toggleClass('solved', solved)
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
