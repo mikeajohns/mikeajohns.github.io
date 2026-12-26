@@ -719,10 +719,16 @@
     $('body').toggleClass('party', on)
     $('#kids-party').attr('aria-pressed', String(on))
     updateHints()
-    if (!on) return celebrated ? undefined : hideBubble()
-    if ($('.can-match').length > 0) {
+    if (on) sayHint()
+    else if (!celebrated) hideBubble()
+  }
+
+  // Only about what the child can see: a phone hides the other equations of a system
+  function sayHint () {
+    const shown = $('.problem-display-table > tbody > tr:not(.tab-hidden)')
+    if (shown.find('.can-match').length > 0) {
       say('Glowing tiles with the same hat can combine. Drag one onto the other!')
-    } else if ($('.would-help').length > 0) {
+    } else if (shown.find('.would-help').length > 0) {
       say('No matching hats on the same side. Try a glowing button, or move a tile across.')
     } else {
       say('No matching hats on the same side. Try moving a tile across the =.')
@@ -994,7 +1000,10 @@
     wrap(expression.Expression.prototype, 'redraw', original => function () {
       const scrolled = $(this.filterText).scrollLeft()
       original.apply(this, arguments)
-      if (this.filterText !== undefined && probWorkArea.problem.currentProblemsState.includes(this)) decorate()
+      if (this.filterText !== undefined && probWorkArea.problem.currentProblemsState.includes(this)) {
+        decorate()
+        updateTabs()
+      }
       $(this.filterText).scrollLeft(scrolled) // redrawing would jump back to the left end
     })
 
@@ -1061,6 +1070,7 @@
       }
     })
     $(window).on('resize', fitBoards)
+    phone.addEventListener('change', () => showTab(activeTab))
     // capture phase: runs ahead of the bundle's handler, which is attached later than this
     $('#instructions')[0].addEventListener('click', event => {
       event.stopImmediatePropagation()
@@ -1086,6 +1096,7 @@
     labelButtons()
     replaceActions()
     decorate()
+    addTabs()
     $('body').toggleClass('no-graph', !hasGraph || ![2, 3].includes(probWorkArea.problem.getVariables().length))
   }
 
@@ -1118,6 +1129,49 @@
       remember('ALGEBRA_BUTTON_LABELS', on ? 'on' : 'off')
     })
     setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
+  }
+
+  // ---------- tabs: one equation of a system at a time on a phone ----------
+
+  const phone = window.matchMedia('(max-width: 600px), (pointer: coarse) and (max-height: 500px)')
+  let activeTab = 0
+
+  function showTab (i) {
+    activeTab = i
+    const eqs = probWorkArea.problem.currentProblemsState
+    const tabbed = phone.matches && eqs.length > 1
+    $('.problem-display-table > tbody > tr').each(function (row) {
+      $(this).toggleClass('tab-hidden', tabbed && row !== activeTab)
+    })
+    $('#kids-tabs').toggle(tabbed).children().each(function (tab) {
+      $(this).attr('aria-pressed', String(tab === activeTab))
+    })
+    fitBoards() // a hidden board has no width to measure
+  }
+
+  function addTabs () {
+    $('#kids-tabs').remove()
+    const tabs = $('<div id="kids-tabs" role="group" aria-label="Choose an equation"></div>')
+    probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
+      $('<button type="button"><b></b><span></span></button>').appendTo(tabs)
+        .on('click', () => {
+          showTab(i)
+          if (party) sayHint()
+          else if (!celebrated) hideBubble()
+        })
+        .find('b').text(i + 1)
+    })
+    $('.problem-display-table').before(tabs)
+    updateTabs()
+    showTab(0)
+  }
+
+  // Each tab shows its equation as it is now, so the others can be read while solving one
+  function updateTabs () {
+    probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
+      const text = pretty(eq.toString()).replace('==', ' = ')
+      $('#kids-tabs').children().eq(i).attr('title', text).find('span').text(text)
+    })
   }
 
   // ---------- the new problem form ----------
