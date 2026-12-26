@@ -52,15 +52,18 @@
   // operation take their place, at the front of the map so they are drawn first.
   delete simplifyFunctionHumanNameMap.simplify_constants
   delete simplifyFunctionHumanNameMap.simplifyNumDenoms
+  // Did several things in one drop, some of them the crunch buttons' work
+  delete simplifyFunctionHumanNameMap.simplify_multiplies
   const otherButtons = { ...simplifyFunctionHumanNameMap }
   for (const name in otherButtons) delete simplifyFunctionHumanNameMap[name]
   Object.assign(simplifyFunctionHumanNameMap, {
     crunchMultiply: 'Multiply Numbers',
     crunchDivide: 'Divide or Cancel',
-    crunchAdd: 'Add or Subtract'
+    crunchAdd: 'Add or Subtract',
+    tidyMultiply: 'Reorder or Make Powers'
   }, otherButtons)
   Object.assign(simplifyFunctionIconMap, {
-    crunchMultiply: '×', crunchDivide: '÷', crunchAdd: '+'
+    crunchMultiply: '×', crunchDivide: '÷', crunchAdd: '+', tidyMultiply: '1x_mobiledata'
   })
 
   // Friendly verb for each action button, keyed by the button's existing title.
@@ -69,7 +72,7 @@
     'Multiply Numbers': 'Crunch multiply',
     'Divide or Cancel': 'Crunch divide',
     'Add or Subtract': 'Crunch add',
-    'Simplify Multiplies': 'Tidy multiplying',
+    'Reorder or Make Powers': 'Tidy multiplying',
     'Multiply Out': 'Share it out',
     'Simplify Parentheses': 'Unwrap ( )',
     'Solve for Quadratic': 'Solve squares',
@@ -85,7 +88,7 @@
     'Multiply Numbers': 'crunchMultiply',
     'Divide or Cancel': 'crunchDivide',
     'Add or Subtract': 'crunchAdd',
-    'Simplify Multiplies': 'simplify_multiplies',
+    'Reorder or Make Powers': 'tidyMultiply',
     'Multiply Out': 'multiplyOut',
     'Simplify Parentheses': 'simplifyParens'
   }
@@ -266,6 +269,7 @@
   // ---------- crunching: exactly one operation at a time ----------
 
   const isMinus = node => node.isOperatorNode && node.fn === 'unaryMinus'
+  const isProduct = node => node.isOperatorNode && ['*', '/'].includes(node.op)
   const tidyNumber = value => String(Number(value.toFixed(10)))
 
   // The number a piece of a product stands for, or null. (-3) has had its sign taken off.
@@ -281,7 +285,8 @@
   }
 
   // a * (b / c) / d -> { minus: false, top: [a, b], bottom: [c, d] }, pieces as text
-  function readProduct (node) {
+  // With keepParens, a product in parentheses stays one piece
+  function readProduct (node, keepParens) {
     const product = { minus: false, top: [], bottom: [] }
     const walk = (piece, onTop) => {
       const inner = withoutParens(piece)
@@ -291,7 +296,7 @@
       } else if (inner.isConstantNode && inner.value < 0) {
         product.minus = !product.minus
         walk(math.parse(String(-inner.value)), onTop)
-      } else if (inner.isOperatorNode && ['*', '/'].includes(inner.op)) {
+      } else if (isProduct(inner) && !(keepParens && piece.isParenthesisNode)) {
         walk(inner.args[0], onTop)
         walk(inner.args[1], inner.op === '*' ? onTop : !onTop)
       } else {
@@ -303,7 +308,8 @@
   }
 
   function productToText ({ minus, top, bottom }) {
-    return (minus ? '-' : '') + (top.length > 0 ? top : ['1']).map(asFactor).join(' * ') +
+    const wrap = piece => top.length + bottom.length > 1 && isProduct(math.parse(piece)) ? '(' + piece + ')' : asFactor(piece)
+    return (minus ? '-' : '') + (top.length > 0 ? top : ['1']).map(wrap).join(' * ') +
       bottom.map(piece => ' / ' + asFactor(/[*/]/.test(piece) ? '(' + piece + ')' : piece)).join('')
   }
 
@@ -317,10 +323,15 @@
     return { base: node.toString(), power: 1 }
   }
 
+  // Only a lone letter or number can take a power without parentheses
+  function raise (base, power) {
+    return (/^\w+$/.test(base) ? base : '(' + base + ')') + ' ^ ' + power
+  }
+
   function lowerPower (text) {
     const { base, power } = readPower(text)
     if (power === 1) return null
-    return power === 2 ? base : asFactor(base) + ' ^ ' + (power - 1)
+    return power === 2 ? base : raise(base, power - 1)
   }
 
   // Each of these does its one operation on a product, or returns false
@@ -385,7 +396,29 @@
       }
       return false
     },
-    add: () => false
+    add: () => false,
+    // Only what multiply leaves alone: where the number goes, and letters times letters
+    tidy ({ top, bottom }) {
+      const late = top.findIndex((piece, i) =>
+        i > 0 && ![null, 0, 1].includes(numberIn(piece)) && numberIn(top[i - 1]) === null)
+      if (late > 0) { // x * 7 -> 7 * x
+        const [number] = top.splice(late, 1)
+        top.splice(top.findIndex(piece => numberIn(piece) === null), 0, number)
+        return true
+      }
+      for (const pieces of [top, bottom]) {
+        for (let i = 0; i < pieces.length; i++) {
+          const { base, power } = readPower(pieces[i])
+          if (numberIn(base) !== null || /^-?[\d.]+$/.test(base)) continue
+          const j = pieces.findIndex((piece, k) => k > i && readPower(piece).base === base)
+          if (j < 0) continue
+          pieces[i] = raise(base, power + readPower(pieces[j]).power) // x ^ 2 * x -> x ^ 3
+          pieces.splice(j, 1)
+          return true
+        }
+      }
+      return false
+    }
   }
 
   // A term that needs no multiplying or dividing before it can be added
@@ -410,7 +443,7 @@
   }
 
   /*
-   * Does one multiply, divide or add somewhere in this expression, working
+   * Does one multiply, divide, add or tidy somewhere in this expression, working
    * from the innermost parentheses out. Returns the new text, or null if there is
    * nothing for that step to do.
    */
@@ -460,7 +493,7 @@
       return null
     }
 
-    const product = readProduct(node)
+    const product = readProduct(node, step === 'tidy')
     for (const pieces of [product.top, product.bottom]) {
       for (let i = 0; i < pieces.length; i++) {
         const text = crunchOnce(math.parse(pieces[i]), step)
@@ -498,8 +531,8 @@
     }
 
     let after
-    if (stepName in CRUNCH) {
-      const text = crunchOnce(inside, CRUNCH[stepName])
+    if (stepName in CRUNCH || stepName === 'tidyMultiply') {
+      const text = crunchOnce(inside, CRUNCH[stepName] || 'tidy')
       if (text === null) return null
       after = withoutParens(math.parse(text))
     } else {
@@ -509,6 +542,12 @@
     }
     const plain = node => node.toString().replace(/[\s()]/g, '')
     if (stepName === 'simplifyParens' ? after.equals(inside) : plain(after) === plain(before)) return null
+
+    // Only Unwrap takes parentheses off
+    if (before.isParenthesisNode && (stepName in CRUNCH || stepName === 'tidyMultiply') &&
+        (isSum(after) || isProduct(after))) {
+      return [{ op: term.op, text: '(' + after.toString() + ')' }]
+    }
 
     let op = term.op
     if (after.isOperatorNode && after.fn === 'unaryMinus') {
