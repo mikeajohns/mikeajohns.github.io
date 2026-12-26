@@ -124,6 +124,7 @@
   let dragLimit
   let ghostGrip
   let copied = '' // stands in for the clipboard where the browser won't let us read it
+  let onlyHere = false // the browser refused the last copy, so its clipboard holds something older
 
   // ---------- understanding terms ----------
 
@@ -876,10 +877,12 @@
 
   // ---------- messages and celebrations ----------
 
-  function say (text) {
+  // With onFix, the message stays until the next one and offers a button
+  function say (text, onFix) {
     clearTimeout(bubbleTimer)
-    $('#kids-bubble').text(text).addClass('showing')
-    bubbleTimer = setTimeout(hideBubble, 6000)
+    const bubble = $('#kids-bubble').text(text + (onFix ? ' ' : '')).addClass('showing')
+    if (onFix) $('<button type="button" class="fix">How to fix it</button>').on('click', onFix).appendTo(bubble)
+    else bubbleTimer = setTimeout(hideBubble, 6000)
   }
 
   function hideBubble () {
@@ -989,7 +992,7 @@
             say('Drag a tile onto me!')
           }
         } else if (action.buttonText === 'Substitute') {
-          action.callback = () => readClipboard().then(text => swapIn(eq, text, $('#' + action.id)))
+          action.callback = () => pasteEquation(eq, $('#' + action.id))
         } else if (action.buttonText === 'Copy Equation') {
           action.callback = () => copyEquation(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
@@ -1046,16 +1049,64 @@
     }
   }
 
+  // Copy It and Swap In can sit a scroll away from the message line on a phone
+  const showMessage = () => $('#kids-bubble')[0].scrollIntoView({ block: 'nearest' })
+
   function copyEquation (eq, button) {
     const text = asRule(eq)
     if (!text) {
       animateTile(button, 'nope')
       say('Get a letter all by itself first, like x = 3 − y. Then you can copy it.')
+      showMessage()
       return
     }
-    writeClipboard(text)
+    copied = text
     updateHints()
-    say('Copied ' + spacedText(text) + '. Now tap Swap In on another equation!')
+    writeClipboard(text).then(worked => {
+      onlyHere = !worked
+      if (worked) say('Copied ' + spacedText(text) + '. Now tap Swap In on another equation!')
+      else {
+        say('Your browser blocked the copy! Swap In still works here, but you can’t paste ' + spacedText(text) + ' anywhere else.',
+          () => explainClipboard(text, () => copyEquation(eq, button)))
+      }
+      showMessage()
+    })
+  }
+
+  function pasteEquation (eq, button) {
+    readClipboard().then(({ text, blocked }) => {
+      swapIn(eq, text, button)
+      if (blocked && !copied) {
+        say('Nothing to swap in yet. Tap Copy It first. (Your browser won’t let me see text copied anywhere else.)',
+          () => explainClipboard('', () => pasteEquation(eq, button)))
+      }
+      showMessage()
+    })
+  }
+
+  // What a person can do about a blocked clipboard, most likely fix first
+  function explainClipboard (text, tryAgain) {
+    const steps = []
+    if (window.self !== window.top) steps.push('This app is running inside another page. Open it in its own browser tab.')
+    if (!window.isSecureContext) steps.push('Use the web address that starts with https://')
+    steps.push(
+      'Did you open this from inside another app? Choose “Open in browser” from its menu.',
+      'In Chrome or Edge, click the icon next to the web address, open the site settings, and set Clipboard to Allow.',
+      'In Safari or Firefox, tap Paste if a little bubble pops up.')
+    const dialog = openDialog(text
+      ? 'Your browser blocked the copy. You can select this and copy it yourself:'
+      : 'Your browser won’t let this app see what you copied.')
+    if (text) {
+      $('<input type="text" readonly aria-label="Equation to copy">').val(text)
+        .on('focus click', event => event.target.select()).insertAfter(dialog.children('p'))
+    }
+    dialog.children('div').before(
+      $('<p></p>').text('To fix it, try these and then tap Try Again:'),
+      $('<ol></ol>').append(steps.map(step => $('<li></li>').text(step))))
+    $('<button type="button">Try Again</button>').on('click', () => {
+      dialog[0].close()
+      tryAgain()
+    }).appendTo(dialog.children('div'))
   }
 
   // Why this text can't be swapped into this equation, or null if it can
@@ -1082,26 +1133,33 @@
 
   const spacedText = text => pretty(text).replace(/==?/, ' = ')
 
+  // Tries both ways at once, while the browser still counts this as part of the tap.
+  // Gives whether either one worked.
   function writeClipboard (text) {
-    copied = text
-    const oldWay = () => {
-      const box = $('<textarea readonly></textarea>').val(text).css({ position: 'fixed', top: 0, opacity: 0 }).appendTo('body')
-      box[0].select()
-      document.execCommand('copy')
-      box.remove()
-    }
+    const focused = document.activeElement
+    const box = $('<textarea readonly></textarea>').val(text).css({ position: 'fixed', top: 0, opacity: 0 }).appendTo('body')
+    box[0].select()
+    let worked = false
     try {
-      navigator.clipboard.writeText(text).catch(oldWay)
+      worked = document.execCommand('copy')
+    } catch (e) { /* not offered on this page */ }
+    box.remove()
+    if (focused) focused.focus({ preventScroll: true })
+    try {
+      const tooSlow = new Promise(resolve => setTimeout(resolve, 1500, worked))
+      return Promise.race([navigator.clipboard.writeText(text).then(() => true, () => worked), tooSlow])
     } catch (e) { // not offered on this page
-      oldWay()
+      return Promise.resolve(worked)
     }
   }
 
   function readClipboard () {
+    if (onlyHere) return Promise.resolve({ text: copied })
+    const blocked = { text: copied, blocked: true }
     try {
-      return navigator.clipboard.readText().catch(() => copied)
+      return navigator.clipboard.readText().then(text => ({ text }), () => blocked)
     } catch (e) {
-      return Promise.resolve(copied)
+      return Promise.resolve(blocked)
     }
   }
 

@@ -119,6 +119,8 @@ body.kids {
 .frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
 #kids-bubble { min-height: 30px; width: fit-content; margin: 0 auto 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
 #kids-bubble.showing { opacity: 1; }
+.kids #kids-bubble .fix { margin: 0 0 0 12px; padding: 6px 14px; font-size: 17px; }
+#kids-bubble:not(.showing) .fix { visibility: hidden; }
 
 /* ---- the board: the bundle lays this out as a table row; stack it instead ---- */
 .kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
@@ -253,6 +255,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids .kids-dialog button.ok { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
 
 .kids-dialog .kids-info { display: block; height: min(54vh, 430px); margin: 18px 0; overflow-y: auto; }
+.kids-dialog ol { margin: 0 0 18px; padding-left: 26px; }
+.kids-dialog li { margin-bottom: 8px; }
 .kids-info ul { margin: 0; padding-left: 22px; }
 .kids-info li { margin-bottom: 10px; }
 
