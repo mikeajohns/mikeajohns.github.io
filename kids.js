@@ -60,7 +60,7 @@
     crunchMultiply: 'Multiply Numbers',
     crunchDivide: 'Divide or Cancel',
     crunchAdd: 'Add or Subtract',
-    tidyMultiply: 'Reorder or Make Powers'
+    tidyMultiply: 'Standardize Terms'
   }, otherButtons)
   Object.assign(simplifyFunctionIconMap, {
     crunchMultiply: '×', crunchDivide: '÷', crunchAdd: '+', tidyMultiply: '1x_mobiledata'
@@ -72,7 +72,7 @@
     'Multiply Numbers': 'Crunch multiply',
     'Divide or Cancel': 'Crunch divide',
     'Add or Subtract': 'Crunch add',
-    'Reorder or Make Powers': 'Tidy multiplying',
+    'Standardize Terms': 'Tidy Terms',
     'Multiply Out': 'Share it out',
     'Simplify Parentheses': 'Unwrap ( )',
     'Solve for Quadratic': 'Solve squares',
@@ -88,7 +88,7 @@
     'Multiply Numbers': 'crunchMultiply',
     'Divide or Cancel': 'crunchDivide',
     'Add or Subtract': 'crunchAdd',
-    'Reorder or Make Powers': 'tidyMultiply',
+    'Standardize Terms': 'tidyMultiply',
     'Multiply Out': 'multiplyOut',
     'Simplify Parentheses': 'simplifyParens'
   }
