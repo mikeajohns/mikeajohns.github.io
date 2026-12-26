@@ -109,7 +109,7 @@
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
-    'Stuck? Turn on party hat mode. Matching tiles wear matching hats until you make a move.'
+    'Stuck? Tap Hint. Matching tiles wear matching hats until you make a move.'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
@@ -828,6 +828,30 @@
     dialog.on('close', () => dialog.remove())
     $('body').append(dialog)
     dialog[0].showModal()
+    return dialog
+  }
+
+  // Instructions fill the first screen; About sits below them
+  function openInfo () {
+    const info = $('<div class="kids-info" tabindex="0"><section><h2>Instructions</h2><ul></ul></section>' +
+      '<section><h2>About</h2><p></p></section></div>')
+    INSTRUCTIONS.forEach(line => $('<li></li>').text(line).appendTo(info.find('ul')))
+    info.find('p').text(aboutText())
+    const dialog = openDialog('').attr('aria-label', 'Info')
+    dialog.children('p').replaceWith(info)
+    const more = $('<small>Scroll down for About ↓</small>').insertAfter(dialog.find('.ok'))
+    info.on('scroll', () => more.css('visibility', info.scrollTop() > 20 ? 'hidden' : ''))
+    dialog.find('.ok').trigger('focus')
+  }
+
+  // The bundle only gives out its About text by showing it in an alert
+  function aboutText () {
+    const showAlert = window.alert
+    let text = ''
+    window.alert = message => { text = message }
+    $('#about').trigger('click')
+    window.alert = showAlert
+    return text
   }
 
   // Drag-only buttons explain themselves when tapped, and two others use
@@ -967,7 +991,7 @@
         ? 'This one is still wrapped up. Unwrap it before combining.'
         : party
           ? 'Different hats can’t combine. Look for two that match.'
-          : 'Those are different kinds, so they can’t combine. Party Hat Mode can help!')
+          : 'Those are different kinds, so they can’t combine. Tap Hint for help!')
       return
     }
 
@@ -1074,7 +1098,7 @@
     // capture phase: runs ahead of the bundle's handler, which is attached later than this
     $('#instructions')[0].addEventListener('click', event => {
       event.stopImmediatePropagation()
-      openDialog(INSTRUCTIONS.join('\n\n'))
+      openInfo()
     }, true)
     // A dragged tile stretches a scrolling board, which would then scroll forever:
     // stop at the real ends of the equation
@@ -1117,7 +1141,7 @@
     $('#problem-working-area').before(
       '<div id="kids-bar">' +
         '<button type="button" id="kids-party" aria-pressed="false">' +
-          hatHtml('cone') + 'Party Hat Mode</button>' +
+          hatHtml('cone') + 'Hint</button>' +
         '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
         '<button type="button" id="kids-labels"></button>' +
       '</div>' +
@@ -1129,6 +1153,9 @@
       remember('ALGEBRA_BUTTON_LABELS', on ? 'on' : 'off')
     })
     setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
+    $('#statistics-button').text('Stats')
+    $('#instructions').text('Info') // holds About as well
+    $('#about').hide()
   }
 
   // ---------- tabs: one equation of a system at a time on a phone ----------
