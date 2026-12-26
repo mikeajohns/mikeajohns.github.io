@@ -119,8 +119,6 @@ body.kids {
 .frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
 #kids-bubble { min-height: 30px; width: fit-content; margin: 0 auto 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
 #kids-bubble.showing { opacity: 1; }
-.kids #kids-bubble .fix { margin: 0 0 0 12px; padding: 6px 14px; font-size: 17px; }
-#kids-bubble:not(.showing) .fix { visibility: hidden; }
 
 /* ---- the board: the bundle lays this out as a table row; stack it instead ---- */
 .kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
@@ -255,8 +253,6 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids .kids-dialog button.ok { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
 
 .kids-dialog .kids-info { display: block; height: min(54vh, 430px); margin: 18px 0; overflow-y: auto; }
-.kids-dialog ol { margin: 0 0 18px; padding-left: 26px; }
-.kids-dialog li { margin-bottom: 8px; }
 .kids-info ul { margin: 0; padding-left: 22px; }
 .kids-info li { margin-bottom: 10px; }
 
@@ -316,3 +312,16 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids.tabbed .action-button { min-height: 46px; padding: 3px 8px; }
 .kids.tabbed .action-button:not(.drag-only) { box-shadow: 0 3px 0 var(--button-edge); }
 .kids.tabbed .kid-label small { font-size: 12px; }
+
+/* ---- the equation picked for Swap In ---- */
+.kids [id^="problem-expression-"].picked { position: relative; outline: 4px solid #f0a800; outline-offset: -4px; }
+.kids [id^="problem-expression-"].picked::before {
+  content: '★ Picked';
+  position: absolute; top: 0; left: 0; padding: 3px 14px 4px;
+  border-radius: 0 0 14px; background: #f0a800; color: #17264d;
+  font-size: 15px; font-weight: 600; pointer-events: none;
+}
+#kids-tabs button.picked::after { content: '★'; margin-left: auto; color: #f0a800; }
+.kids.party #kids-tabs button.picked[aria-pressed="true"]::after { color: inherit; }
+.kids .action-button[title="Mark to Substitute"][aria-pressed="true"] { background: #f0a800; color: #17264d; box-shadow: 0 5px 0 #a87400; }
+.kids.one-equation .action-button:is([title="Mark to Substitute"], [title="Substitute"]) { display: none; }
