@@ -69,16 +69,16 @@
   // Friendly verb for each action button, keyed by the button's existing title.
   // The real name stays visible underneath so children learn the vocabulary.
   const KID_LABELS = {
-    'Multiply Numbers': 'Crunch multiply',
-    'Divide or Cancel': 'Crunch divide',
-    'Add or Subtract': 'Crunch add',
+    'Multiply Numbers': 'Crunch Multiply',
+    'Divide or Cancel': 'Crunch Divide',
+    'Add or Subtract': 'Crunch Add',
     'Standardize Terms': 'Tidy Terms',
-    'Multiply Out': 'Share it out',
+    'Multiply Out': 'Share It Out',
     'Simplify Parentheses': 'Unwrap ( )',
-    'Solve for Quadratic': 'Solve squares',
-    'Order Terms': 'Line up',
-    Undo: 'Go back',
-    Substitute: 'Swap in',
+    'Solve for Quadratic': 'Solve Squares',
+    'Order Terms': 'Line Up',
+    Undo: 'Go Back',
+    Substitute: 'Swap In',
     'Edit expression': 'Rewrite'
   }
 
@@ -699,7 +699,7 @@
       $(this).find('.material-symbols-outlined').attr('aria-hidden', 'true')
       const label = $('<span class="kid-label"><b></b><small></small></span>')
       label.find('b').text(KID_LABELS[realName] || realName)
-      label.find('small').text(KID_LABELS[realName] ? realName : '')
+      label.find('small').text(KID_LABELS[realName] ? realName.replace('expression', 'Expression') : '')
       $(this).append(label).attr('aria-label', realName)
         .toggleClass('drag-only', realName in DRAG_ONLY)
     })
@@ -961,7 +961,7 @@
         ? 'This one is still wrapped up. Unwrap it before combining.'
         : party
           ? 'Different hats can’t combine. Look for two that match.'
-          : 'Those are different kinds, so they can’t combine. Party hat mode can help!')
+          : 'Those are different kinds, so they can’t combine. Party Hat Mode can help!')
       return
     }
 
@@ -1099,14 +1099,14 @@
 
   function setLabels (on) {
     $('body').toggleClass('icons-only', !on)
-    $('#kids-labels').attr('aria-expanded', String(on)).text(on ? 'Shrink buttons' : 'Show button names')
+    $('#kids-labels').attr('aria-expanded', String(on)).text(on ? 'Shrink Buttons' : 'Show Button Names')
   }
 
   function buildToolbar () {
     $('#problem-working-area').before(
       '<div id="kids-bar">' +
         '<button type="button" id="kids-party" aria-pressed="false">' +
-          hatHtml('cone') + 'Party hat mode</button>' +
+          hatHtml('cone') + 'Party Hat Mode</button>' +
         '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
         '<button type="button" id="kids-labels"></button>' +
       '</div>' +
