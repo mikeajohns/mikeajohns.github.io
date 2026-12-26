@@ -195,8 +195,9 @@
       : { 0: readTerms(parts[0]) }
   }
 
+  // Bare: (x) still has to be unwrapped
   function hasLetterAlone (eq) {
-    const [left, , right] = guis.splitComparison(eq.mathJsExpr).map(part => part.isNode ? withoutParens(part) : part)
+    const [left, , right] = guis.splitComparison(eq.mathJsExpr)
     return left.isSymbolNode || (right !== undefined && right.isSymbolNode)
   }
 
@@ -595,10 +596,12 @@
 
   const CRUNCH = { crunchMultiply: 'multiply', crunchDivide: 'divide', crunchAdd: 'add' }
 
-  function canCrunch (eq) {
+  // No tile has anything left to crunch, tidy or unwrap, and none can combine
+  function isFinished (eq) {
     const sides = readSides(eq)
-    return sides[0].concat(sides[2] || []).some(term =>
-      Object.keys(CRUNCH).some(stepName => trySimplifyTerm(term, stepName)))
+    const steps = Object.keys(CRUNCH).concat('tidyMultiply', 'simplifyParens')
+    return !hasMatches(eq) && sides[0].concat(sides[2] || []).every(term =>
+      steps.every(stepName => trySimplifyTerm(term, stepName) === null))
   }
 
   // ---------- one step on one tile ----------
@@ -1295,7 +1298,7 @@
     // on its own, with nothing left to combine
     wrap(problemProto, 'isProblemSolved', original => function () {
       const eqs = this.currentProblemsState
-      if (!this.problemsSolved || !eqs.every(eq => hasLetterAlone(eq) && !hasMatches(eq) && !canCrunch(eq))) return false
+      if (!this.problemsSolved || !eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
       const matches = eqs.length === 1 ? matchesAnswers(eqs[0], this.problemsSolved) : undefined
       return matches === undefined ? original.apply(this, arguments) : matches
     })
