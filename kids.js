@@ -831,16 +831,26 @@
     return dialog
   }
 
-  // Instructions fill the first screen; About sits below them
   function openInfo () {
-    const info = $('<div class="kids-info" tabindex="0"><section><h2>Instructions</h2><ul></ul></section>' +
-      '<section><h2>About</h2><p></p></section></div>')
-    INSTRUCTIONS.forEach(line => $('<li></li>').text(line).appendTo(info.find('ul')))
-    info.find('p').text(aboutText())
+    const pages = {
+      Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
+      About: $('<p></p>').text(aboutText())
+    }
+    const tabs = $('<div class="kids-choices" role="group" aria-label="Info"></div>')
+    const page = $('<div class="kids-info" tabindex="0"></div>').append(Object.values(pages))
+    const show = name => {
+      for (const other in pages) pages[other].toggle(other === name)
+      tabs.children().each(function () {
+        $(this).attr('aria-pressed', String(this.textContent === name))
+      })
+      page.scrollTop(0)
+    }
+    for (const name in pages) {
+      $('<button type="button"></button>').text(name).on('click', () => show(name)).appendTo(tabs)
+    }
+    show('Instructions')
     const dialog = openDialog('').attr('aria-label', 'Info')
-    dialog.children('p').replaceWith(info)
-    const more = $('<small>Scroll down for About ↓</small>').insertAfter(dialog.find('.ok'))
-    info.on('scroll', () => more.css('visibility', info.scrollTop() > 20 ? 'hidden' : ''))
+    dialog.children('p').replaceWith(tabs, page)
     dialog.find('.ok').trigger('focus')
   }
 
