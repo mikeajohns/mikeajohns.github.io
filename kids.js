@@ -211,12 +211,18 @@
     }
   }
 
+  const isZero = term => numberIn(term.text) === 0
+
+  // Two terms of one side combine if they are the same kind. Zero goes with anything.
+  function canCombine (a, b) {
+    return isZero(a) || isZero(b) || (a.kind === b.kind && a.kind !== GROUP)
+  }
+
+  const hasMatch = (terms, i) => terms.some((other, j) => j !== i && canCombine(terms[i], other))
+
   function hasMatches (eq) {
     const sides = readSides(eq)
-    return [sides[0], sides[2] || []].some(terms => {
-      const kinds = terms.map(t => t.kind).filter(k => k !== GROUP)
-      return new Set(kinds).size < kinds.length
-    })
+    return [sides[0], sides[2] || []].some(terms => terms.some((term, i) => hasMatch(terms, i)))
   }
 
   function coefToText (coef, kind) {
@@ -237,17 +243,23 @@
    * result was, and where it landed (-1 if the terms cancelled out).
    */
   function combineTerms (terms, from, to) {
+    const zero = [from, to].find(i => isZero(terms[i]))
+    if (zero !== undefined) { // the other term stays exactly as it was written
+      const kept = zero === from ? to : from
+      const rest = terms.filter((term, i) => i !== zero)
+      return { side: termsToText(rest), result: signedText(terms[kept]), landed: rest.indexOf(terms[kept]) }
+    }
     const total = math.add(terms[from].signed, terms[to].signed)
-    const isZero = math.equal(total, 0)
+    const cancelled = math.equal(total, 0)
     const negative = math.smaller(total, 0)
-    const text = isZero ? '0' : coefToText(total, terms[to].kind)
+    const text = cancelled ? '0' : coefToText(total, terms[to].kind)
     const out = []
     let landed = -1
     terms.forEach((term, i) => {
       if (i === from) return
       if (i !== to) {
         out.push(term)
-      } else if (!isZero) {
+      } else if (!cancelled) {
         landed = out.length
         out.push({ op: negative ? '-' : '+', text })
       }
@@ -632,14 +644,13 @@
         terms.forEach((term, i) => {
           const hat = hatFor(term.kind)
           if (!kindsOnBoard.includes(term.kind)) kindsOnBoard.push(term.kind)
-          const canMatch = term.kind !== GROUP &&
-            terms.some((other, j) => j !== i && other.kind === term.kind)
           const tile = tiles.eq(i)
           tile.children('.hat').remove()
           tile.prepend(hatHtml(hat))
             .css('--kind', HATS[hat].color)
             .toggleClass('frosty', term.signed ? math.smaller(term.signed, 0) : term.op === '-')
-            .toggleClass('can-match', canMatch)
+            .toggleClass('can-match', hasMatch(terms, i))
+            .toggleClass('is-zero', isZero(term))
             .data('kid', { eqIdx, side, i })
         })
       }
@@ -726,7 +737,9 @@
   // Only about what the child can see: a phone hides the other equations of a system
   function sayHint () {
     const shown = $('.problem-display-table > tbody > tr:not(.tab-hidden)')
-    if (shown.find('.can-match').length > 0) {
+    if (shown.find('.can-match.is-zero').length > 0) {
+      say('Zero goes with anything! Drag the 0 onto any tile on its side.')
+    } else if (shown.find('.can-match').length > 0) {
       say('Glowing tiles with the same hat can combine. Drag one onto the other!')
     } else if (shown.find('.would-help').length > 0) {
       say('No matching hats on the same side. Try a glowing button, or move a tile across.')
@@ -895,10 +908,9 @@
     if (!from) return // a multiplier inside a tile, not a whole tile
     const eq = probWorkArea.problem.currentProblemsState[from.eqIdx]
     const terms = readSides(eq)[from.side]
-    const kind = terms[from.i].kind
     sideTiles(from.eqIdx, from.side).each(function (to) {
       if (to === from.i) return
-      const matches = kind !== GROUP && terms[to].kind === kind
+      const matches = canCombine(terms[from.i], terms[to])
       $(this).toggleClass('match-target', matches).droppable({
         hoverClass: 'tile-hover',
         tolerance: 'pointer',
@@ -1013,7 +1025,11 @@
     if (landed >= 0) animateTile(sideTiles(eqIdx, side).eq(landed), 'pop')
     else puff(event.pageX, event.pageY, color)
 
-    if (!celebrated) {
+    const zero = [terms[from.i], terms[to]].find(isZero)
+    if (celebrated) return
+    if (zero) {
+      say((zero.op === '-' ? 'Taking away' : 'Adding') + ' 0 changes nothing!')
+    } else {
       const second_ = signedText(terms[second])
       const sum = signedText(terms[first]) +
         (second_.startsWith('−') ? ' − ' + second_.slice(1) : ' + ' + second_)
