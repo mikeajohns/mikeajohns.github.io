@@ -107,6 +107,7 @@
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
     'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
+    'Simplify each tile before you combine it: 2·3 has to become 6 first.',
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
@@ -221,11 +222,17 @@
     return isZero(a) || isZero(b) || (a.kind === b.kind && a.kind !== GROUP)
   }
 
-  const hasMatch = (terms, i) => terms.some((other, j) => j !== i && canCombine(terms[i], other))
+  // ...but not before each is as simple as it gets, so no step is skipped. A zero can
+  // always go: it leaves the other term just as it was.
+  function readyToCombine (a, b) {
+    return canCombine(a, b) && (isZero(a) || isZero(b) || (isSimplified(a) && isSimplified(b)))
+  }
+
+  const hasMatch = (terms, i, test) => terms.some((other, j) => j !== i && test(terms[i], other))
 
   function hasMatches (eq) {
     const sides = readSides(eq)
-    return [sides[0], sides[2] || []].some(terms => terms.some((term, i) => hasMatch(terms, i)))
+    return [sides[0], sides[2] || []].some(terms => terms.some((term, i) => hasMatch(terms, i, canCombine)))
   }
 
   function coefToText (coef, kind) {
@@ -464,11 +471,13 @@
     }
   }
 
-  // A term that needs no multiplying or dividing before it can be added
-  function readyToAdd (term) {
-    if (term.kind === GROUP) return false
-    const product = readProduct(math.parse(term.text))
-    return !PRODUCT_STEPS.multiply(product) && !PRODUCT_STEPS.divide(product)
+  // Nothing left to crunch, tidy or unwrap inside this term. A minus between two terms,
+  // as in 5 - -3, isn't part of either one.
+  function isSimplified (term) {
+    const node = math.parse(term.text)
+    const inside = withoutParens(node)
+    if (node.isParenthesisNode && (isSum(inside) || isProduct(inside))) return false
+    return ['multiply', 'divide', 'add', 'tidy'].every(step => crunchOnce(inside, step) === null)
   }
 
   function crunchSum (terms, step) {
@@ -479,7 +488,7 @@
       if (rest.length < terms.length) return termsToText(rest) || '0'
       for (let to = 0; to < terms.length; to++) {
         for (let from = to + 1; from < terms.length; from++) {
-          if (terms[from].kind !== terms[to].kind || !readyToAdd(terms[from]) || !readyToAdd(terms[to])) continue
+          if (!readyToCombine(terms[from], terms[to])) continue
           return combineTerms(terms, from, to).side
         }
       }
@@ -723,7 +732,8 @@
           tile.prepend(hatHtml(hat))
             .css('--kind', HATS[hat].color)
             .toggleClass('frosty', term.signed ? math.smaller(term.signed, 0) : term.op === '-')
-            .toggleClass('can-match', hasMatch(terms, i))
+            .toggleClass('can-match', hasMatch(terms, i, readyToCombine))
+            .toggleClass('match-later', hasMatch(terms, i, canCombine))
             .toggleClass('is-zero', isZero(term))
             .data('kid', { eqIdx, side, i })
         })
@@ -815,6 +825,8 @@
       say('Zero goes with anything! Drag the 0 onto any tile on its side.')
     } else if (shown.find('.can-match').length > 0) {
       say('Glowing tiles with the same hat can combine. Drag one onto the other!')
+    } else if (shown.find('.match-later').length > 0) {
+      say('Some hats match, but simplify each tile first. Try a glowing button!')
     } else if (shown.find('.would-help').length > 0) {
       say('No matching hats on the same side. Try a glowing button, or move a tile across.')
     } else {
@@ -1096,7 +1108,7 @@
     const terms = readSides(eq)[from.side]
     sideTiles(from.eqIdx, from.side).each(function (to) {
       if (to === from.i) return
-      const matches = canCombine(terms[from.i], terms[to])
+      const matches = readyToCombine(terms[from.i], terms[to])
       $(this).toggleClass('match-target', matches).droppable({
         hoverClass: 'tile-hover',
         tolerance: 'pointer',
@@ -1198,6 +1210,16 @@
     else if (event.clientY < 40) window.scrollBy(0, -14)
   }
 
+  function whyNoCombine (a, b) {
+    if (canCombine(a, b)) {
+      const rough = [a, b].filter(term => !isSimplified(term)).map(term => pretty(term.text))
+      return 'Not yet! Simplify ' + rough.join(' and ') + ' first, then combine.'
+    }
+    if (a.kind === GROUP || b.kind === GROUP) return 'This one is still wrapped up. Unwrap it before combining.'
+    if (party) return 'Different hats can’t combine. Look for two that match.'
+    return 'Those are different kinds, so they can’t combine. Tap Hint for help!'
+  }
+
   function dropOnTile (eq, from, to, terms, matches, event) {
     const { eqIdx, side } = from
     if (!matches) {
@@ -1205,11 +1227,7 @@
       probWorkArea.resetDraggables()
       animateTile(sideTiles(eqIdx, side).eq(to), 'nope')
       animateTile(sideTiles(eqIdx, side).eq(from.i), 'nope')
-      say(terms[from.i].kind === GROUP || terms[to].kind === GROUP
-        ? 'This one is still wrapped up. Unwrap it before combining.'
-        : party
-          ? 'Different hats can’t combine. Look for two that match.'
-          : 'Those are different kinds, so they can’t combine. Tap Hint for help!')
+      say(whyNoCombine(terms[from.i], terms[to]))
       return
     }
 
