@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Algebra: x = 3, with the x in a party hat</title>
+  <rect id="ground" width="512" height="512" rx="112" fill="#4a1f6f"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- x -->
+    <path d="M78 286 178 418M178 286 78 418" stroke="#fff" stroke-width="46"/>
+    <!-- equals -->
+    <path d="M236 324H296M236 384H296" stroke="#ffd95a" stroke-width="34"/>
+    <!-- 3 -->
+    <path d="M362 270 A46 42 0 1 1 402 326 A50 47 0 1 1 356 388" stroke="#fff" stroke-width="44"/>
+    <!-- streamers -->
+    <g stroke-width="20">
+      <path d="M212 112 256 80" stroke="#6fd8ff"/>
+      <path d="M238 164 298 148" stroke="#ff7ab8"/>
+      <path d="M250 220 300 230" stroke="#6fd8ff"/>
+      <path d="M62 128 38 96" stroke="#ff7ab8"/>
+    </g>
+  </g>
+  <!-- the party hat -->
+  <g transform="rotate(-8 128 180)">
+    <path d="M128 92 204 256Q128 284 52 256Z" fill="#f0287f" stroke="#4a1f6f" stroke-width="14" stroke-linejoin="round" paint-order="stroke"/>
+    <path d="M96 162 166 186M70 216 192 242" stroke="#ffd95a" stroke-width="17" stroke-linecap="round"/>
+    <circle cx="128" cy="88" r="27" fill="#ffd95a"/>
+  </g>
+</svg>

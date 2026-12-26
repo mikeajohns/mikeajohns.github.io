@@ -1,0 +1,301 @@
+/* Kids layer for algebra.html. Everything is scoped to body.kids, which kids.js adds. */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+
+body.kids {
+  --sky: #cdeaf8;
+  --board: #ffffff;
+  --ink: #17264d;
+  --line: #9cc8de;
+  --button: #2466b8;
+  --button-edge: #163f78;
+  --button-ink: #fff;
+  --slot: #e2f1ff;
+  --slot-line: #2466b8;
+  --slot-hover: #b5dbff;
+  margin: 0;
+  padding: 16px clamp(12px, 3vw, 40px) 48px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--sky);
+  color: var(--ink);
+  font-family: Fredoka, 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  font-size: 18px;
+  transition: background-color .3s, color .3s;
+}
+.kids br { display: none; }
+.kids h1 { font-size: 22px; margin: 32px 0 8px; }
+.kids div:has(> #problem-working-area) > h1 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.kids.no-graph div:has(> #jsxTest) { display: none; }
+.kids #jsxTest { max-width: 100%; background: #fff; border-radius: 16px; }
+
+/* ---- buttons ---- */
+.kids button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 0 var(--line);
+  cursor: pointer;
+}
+.kids button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.kids button:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; }
+.kids #menu { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---- equation tabs, phones only: kids.js shows them for a system ---- */
+#kids-tabs { display: none; margin-bottom: 4px; scroll-margin-top: 8px; }
+#kids-tabs button { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(50% - 5px); min-height: 52px; margin: 0 0 10px; padding: 6px 10px; text-align: left; }
+#kids-tabs button:nth-child(odd) { margin-right: 10px; }
+#kids-tabs b { flex: none; width: 28px; line-height: 28px; border-radius: 50%; text-align: center; background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); }
+#kids-tabs span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.kids #kids-tabs button[aria-pressed="true"] { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
+.kids #kids-tabs button[aria-pressed="true"] b { background: #fff; color: #17264d; box-shadow: none; }
+.kids .problem-display-table > tbody > tr.tab-hidden { display: none; }
+
+/* ---- new problem form ---- */
+.kids #problemSelectionArea:not(.open) { display: none; }
+.kids #problemSelectionArea { margin: 20px 0; padding: 22px 24px 26px; border-radius: 24px; background: var(--board); box-shadow: 0 6px 0 var(--line); }
+.kids #problemSelectionArea > div { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 36px; }
+.kids #problemSelectionArea > div + div { gap: 12px; margin-top: 24px; }
+.kids #problemSelectionArea label { font-weight: 600; text-transform: capitalize; }
+.kids-field.off { display: none; }
+.kids-field label { display: block; margin-bottom: 8px; }
+.kids-hidden { display: none; }
+.kids-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.kids .kids-choices button, .kids.party .kids-choices button { min-width: 48px; background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); }
+.kids .kids-choices button[aria-pressed="true"] { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
+.kids #startProblem { min-width: 120px; background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
+.kids #cancelProblem { box-shadow: inset 0 0 0 2px var(--line); }
+.kids #checkManualEntry { display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+.kids #checkManualEntryCB { -webkit-appearance: none; appearance: none; position: relative; width: 78px; height: 44px; margin: 0; border-radius: 22px; background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); cursor: pointer; transition: background-color .2s; }
+.kids #checkManualEntryCB::before { content: ''; position: absolute; top: 7px; left: 7px; width: 30px; height: 30px; border-radius: 50%; background: var(--slot-line); transition: transform .2s; }
+.kids #checkManualEntryCB:checked { background: var(--button); }
+.kids #checkManualEntryCB:checked::before { background: #fff; transform: translateX(34px); }
+.kids #manualEntryTextInputs { flex: 1 0 100%; }
+.kids .manual-entry-texts { display: block; box-sizing: border-box; width: min(100%, 520px); min-height: 52px; padding: 8px 16px; font: inherit; font-size: 22px; color: #17264d; background: #fff; border: 3px solid var(--slot-line); border-radius: 14px; }
+.kids .manual-entry-texts + .manual-entry-texts { margin-top: 12px; }
+.kids .manual-entry-texts::placeholder { color: #66748f; }
+.kids #checkManualEntryCB:focus-visible, .kids .manual-entry-texts:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; }
+
+.kids .action-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--button-ink);
+  background: var(--button);
+  box-shadow: 0 5px 0 var(--button-edge);
+}
+.kids .action-button:active { box-shadow: 0 2px 0 var(--button-edge); }
+.kids .kid-label b { display: block; line-height: 1.15; }
+.kids .kid-label small { display: block; font-weight: 400; font-size: 13px; line-height: 1.2; }
+.icons-only .kid-label { display: none; }
+.icons-only .action-button { justify-content: center; }
+
+.kids .action-button.drag-only {
+  color: var(--ink);
+  background: var(--slot);
+  border: 3px dashed var(--slot-line);
+  box-shadow: none;
+}
+.kids .action-button.button-hover, .kids.party .action-button.button-hover { background: var(--slot-hover); transform: scale(1.05); }
+.kids .kids-group { justify-self: start; grid-column: 1 / -1; font-weight: 600; }
+.kids .kids-group ~ td, .kids [id^="problem-buttons-"] td:not(.kids-group) { min-width: 0; }
+
+/* ---- toolbar ---- */
+#kids-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; margin: 20px 0 10px; }
+#kids-party { display: flex; align-items: center; gap: 10px; }
+#kids-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; }
+#kids-legend li { display: flex; align-items: center; gap: 6px; }
+.frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
+#kids-bubble { min-height: 30px; width: fit-content; margin: 0 auto 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
+#kids-bubble.showing { opacity: 1; }
+
+/* ---- the board: the bundle lays this out as a table row; stack it instead ---- */
+.kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
+.kids .problem-display-table > tbody > tr { display: flex; flex-direction: column; gap: 18px; margin-bottom: 36px; }
+.kids .problem-display-cell { display: block; padding: 0; }
+.kids [id^="problem-original-state-"] { order: 0; align-self: flex-start; max-width: 100%; overflow-x: auto; font-size: 16px; }
+.kids [id^="problem-original-state-"]::before { content: 'You started with '; }
+.kids [id^="problem-original-state-"] mjx-container { display: inline-block !important; margin: 0 !important; }
+.kids [id^="problem-expression-"] {
+  order: 1;
+  padding: 44px 16px 24px;
+  background: var(--board);
+  border-radius: 24px;
+  box-shadow: 0 6px 0 var(--line);
+  transition: background-color .3s;
+}
+.kids [id^="problem-expression-"].too-wide { overflow-x: auto; }
+.kids [id^="problem-buttons-"] { order: 2; }
+.kids [id^="problem-buttons-"] table, .kids [id^="problem-buttons-"] tr { display: contents; }
+.kids [id^="problem-buttons-"] tbody { display: grid; gap: 14px 12px; grid-template-columns: repeat(auto-fill, minmax(min(205px, 44%), 1fr)); }
+.kids.icons-only [id^="problem-buttons-"] tbody { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.kids [id^="problem-buttons-"] td { padding: 0; }
+.kids #drop-explainer { display: none; }
+
+/* ---- finger-sized slider for long equations on touch screens ---- */
+.kids-slider { display: none; }
+@media (pointer: coarse), (max-width: 600px) {
+  .kids-slider.needed { display: block; order: 1; padding: 0; }
+  .kids .too-wide { scrollbar-width: none; }
+  .kids .too-wide::-webkit-scrollbar { display: none; }
+}
+.kids-slider input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 48px; margin: 0; background: transparent; cursor: grab; }
+.kids-slider input::-webkit-slider-runnable-track { height: 40px; border-radius: 20px; background: var(--board); box-shadow: inset 0 0 0 3px var(--line); }
+.kids-slider input::-moz-range-track { height: 40px; border-radius: 20px; background: var(--board); box-shadow: inset 0 0 0 3px var(--line); }
+.kids-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 40px; border-radius: 20px; background: #1d5fd1 radial-gradient(circle, #fff 0 3px, transparent 4px) center / 14px 14px no-repeat; }
+.kids-slider input::-moz-range-thumb { width: var(--thumb); height: 40px; border: 0; border-radius: 20px; background: #1d5fd1; }
+.kids-slider input:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; border-radius: 20px; }
+
+/* ---- tiles ---- */
+.kids .expression-table { border: 0; margin: 0 auto; font-size: 25px; }
+.kids .expression-table mjx-container { margin: 0 !important; }
+.kids .side-0, .kids .side-2 { padding: 26px 12px 8px; border-radius: 18px; border: 3px dashed transparent; }
+.kids .draggable-term {
+  --tile: #6f86a3;
+  position: relative;
+  min-width: 46px;
+  padding: 18px 10px 10px;
+  text-align: center;
+  background: color-mix(in srgb, var(--tile) 13%, #fff);
+  border: 3px solid var(--tile);
+  border-radius: 14px;
+  touch-action: none;
+}
+.kids .draggable-term > table { margin: 0 auto; }
+.kids .draggable-multiplicand {
+  padding: 5px 9px;
+  background: #fff;
+  border-radius: 9px;
+  touch-action: none;
+}
+.kids .table-denom { border-top: 3px solid var(--tile); border-radius: 0 0 9px 9px; }
+.kids .draggable-formula-item { cursor: grab; }
+.kids .ui-draggable-dragging { z-index: 20; cursor: grabbing; }
+.kids .hat { display: inline-block; width: 36px; height: 27px; }
+.kids .hat svg { display: block; width: 100%; height: 100%; fill: var(--kind); }
+.kids .hat .trim { fill: #ffd95a; }
+.kids .draggable-term > .hat { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 33px; }
+
+.kids .kids-ghost { position: fixed; z-index: 50; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 6px 6px rgb(23 38 77 / .35)); }
+.kids .kids-ghost.draggable-multiplicand { color: #17264d; outline: 3px solid var(--tile); }
+.dragging .ui-draggable-dragging { opacity: 0; }
+.kids-ghost mjx-container { margin: 0 !important; }
+
+/* ---- drop targets ---- */
+.kids .ui-droppable { border-style: dashed; }
+.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: #e2f1ff; border-color: #2466b8; }
+.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: #b5dbff; }
+.kids .draggable-term.ui-droppable { border-style: solid; }
+.kids .draggable-term.tile-hover { background: color-mix(in srgb, var(--tile) 40%, #fff); }
+
+/* ---- party hat mode: the only time hats, kind colors and hints appear ---- */
+body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { display: none; }
+.kids.party .draggable-term { --tile: var(--kind); }
+.kids.party .draggable-term.frosty { background: repeating-linear-gradient(135deg, #e3f6ff 0 8px, #f7fdff 8px 16px); border-style: dashed; }
+.party .match-target { box-shadow: 0 0 0 5px #ffd95a; }
+.kids.party {
+  --sky: #4a1f6f;
+  --board: #5f2c8a;
+  --ink: #fff3fb;
+  --line: #2d0f48;
+  --button: #7a43a8;
+  --slot: #5f2c8a;
+  --slot-line: #c79bea;
+  --slot-hover: #9a62c8;
+  --button-edge: #2d0f48;
+}
+.kids.party, .kids.party [id^="problem-expression-"] {
+  background-image:
+    radial-gradient(circle, #ff7ab8 0 5px, transparent 6px),
+    radial-gradient(circle, #ffd95a 0 4px, transparent 5px),
+    radial-gradient(circle, #6fd8ff 0 4px, transparent 5px);
+  background-size: 190px 170px, 230px 210px, 270px 190px;
+  background-position: 20px 30px, 110px 90px, 60px 140px;
+}
+.kids.party [id^="problem-expression-"] { background-size: 97px 83px, 131px 109px, 113px 127px; }
+/* math and messages sit on solid patches: a dot beside them could read as "times" or a decimal point */
+.kids.party .expression-table { background: var(--board); border-radius: 18px; box-shadow: 0 0 12px 10px var(--board); }
+.kids.party [id^="problem-original-state-"], .kids.party .kids-group, .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
+.kids.party button:not(.action-button) { background: #7a43a8; }
+.kids.party #kids-tabs button[aria-pressed="true"], .kids.party #startProblem, .kids.party .kids-choices button[aria-pressed="true"], .kids.party #checkManualEntryCB:checked { background: #ffd95a; color: #35104f; box-shadow: 0 4px 0 #c98a00; }
+.kids.party #checkManualEntryCB:checked::before { background: #35104f; }
+.kids.party #problemSelectionArea :focus-visible { outline-color: #fff; }
+.kids.party #kids-party { background: #ffd95a; color: #35104f; box-shadow: 0 4px 0 #c98a00; }
+.kids.party .action-button.would-help { background: #ffd95a; color: #35104f; box-shadow: 0 5px 0 #c98a00, 0 0 20px #ffd95a; }
+.party .draggable-term { color: #17264d; }
+.party .can-match { animation: glow .8s ease-in-out infinite alternate; }
+.party .frost-chip { background: #e3f6ff; }
+.party #kids-legend { padding: 6px 14px; border-radius: 14px; background: #fff; color: #17264d; }
+.kids.party .side-0.ui-droppable, .kids.party .side-2.ui-droppable { background: #7a43a8; border-color: #ffd95a; }
+.kids.party .side-0.ui-droppable-active, .kids.party .side-2.ui-droppable-active { background: #9a62c8; }
+@keyframes glow {
+  from { box-shadow: 0 0 6px 2px #ffd95a; }
+  to { box-shadow: 0 0 24px 9px #ffd95a; }
+}
+
+/* ---- dialogs ---- */
+.kids-dialog { max-width: min(620px, 88vw); box-sizing: border-box; padding: 24px; border: 0; border-radius: 24px; background: var(--board); color: var(--ink); }
+.kids-dialog::backdrop { background: rgb(7 26 22 / .6); }
+.kids-dialog p { margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kids-dialog input { width: 100%; box-sizing: border-box; margin-bottom: 18px; padding: 10px 14px; font: inherit; font-size: 22px; border: 3px solid var(--line); border-radius: 12px; }
+.kids-dialog div { display: flex; gap: 12px; }
+.kids .kids-dialog button.ok { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
+
+.kids-dialog .kids-info { display: block; height: min(54vh, 430px); margin: 18px 0; overflow-y: auto; }
+.kids-info ul { margin: 0; padding-left: 22px; }
+.kids-info li { margin-bottom: 10px; }
+
+/* ---- reactions ---- */
+.kids .pop { animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }
+.kids .nope { animation: nope .45s; }
+@keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+@keyframes nope { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.puff { position: absolute; z-index: 30; pointer-events: none; }
+.puff i { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--kind); animation: puff .75s ease-out forwards; }
+@keyframes puff {
+  from { transform: rotate(var(--turn)) translateX(0) scale(1.4); }
+  to { transform: rotate(var(--turn)) translateX(80px) scale(0); }
+}
+.hat-party { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.kids .hat-party .hat { position: absolute; top: -50px; width: 52px; height: 39px; animation: fall 2.8s ease-in both; }
+@keyframes fall { to { transform: translateY(110vh) rotate(var(--spin)); } }
+.kids .success-block-message { display: inline-block; padding: 8px 24px; border-radius: 16px; background: #6be38c; color: #06201a; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kids .pop, .kids .nope, .party .can-match { animation: none; }
+  .party .can-match { box-shadow: 0 0 16px 6px #ffd95a; }
+  .hat-party, .puff { display: none; }
+}
+
+@media (max-width: 600px) {
+  .kids [id^="problem-expression-"] { padding: 40px 4px 20px; }
+  .kids .side-0, .kids .side-2 { padding: 24px 2px 6px; }
+  .kids .draggable-term { min-width: 30px; padding: 16px 4px 6px; }
+  .kids .draggable-multiplicand { padding: 3px 5px; }
+  .kids .draggable-term > .hat { width: 34px; height: 26px; margin-left: -17px; top: -17px; }
+  .kids .action-button { padding: 8px; gap: 6px; }
+}
+
+/* With tabs, one equation and all its buttons fit on a phone screen (last, to win over the above) */
+.kids.tabbed #kids-tabs button { margin-bottom: 8px; min-height: 46px; }
+.kids.tabbed #kids-bubble { min-height: 24px; margin-bottom: 4px; font-size: 18px; line-height: 24px; }
+.kids.tabbed .problem-display-table > tbody > tr { gap: 8px; }
+.kids.tabbed [id^="problem-expression-"] { padding: 22px 4px 8px; }
+.kids.tabbed .side-0, .kids.tabbed .side-2 { padding-top: 20px; }
+.kids.tabbed [id^="problem-buttons-"] { margin-top: 4px; }
+.kids.tabbed [id^="problem-buttons-"] tbody { gap: 8px 10px; }
+.kids.tabbed .kids-group { font-size: 16px; line-height: 20px; }
+.kids.tabbed .action-button { min-height: 46px; padding: 3px 8px; }
+.kids.tabbed .action-button:not(.drag-only) { box-shadow: 0 3px 0 var(--button-edge); }
+.kids.tabbed .kid-label small { font-size: 12px; }

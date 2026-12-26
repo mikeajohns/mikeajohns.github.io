@@ -1,0 +1,12 @@
+{
+  "name": "Algebra!",
+  "short_name": "Algebra!",
+  "start_url": "algebra.html",
+  "display": "standalone",
+  "background_color": "#cdeaf8",
+  "theme_color": "#4a1f6f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
