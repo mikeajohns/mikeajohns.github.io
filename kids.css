@@ -272,8 +272,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 @keyframes fall { to { transform: translateY(110vh) rotate(var(--spin)); } }
 /* "Solved!" sits faintly over the equation; the message line above says it out loud */
 .kids .success-block-message { display: none; }
-.kids [id^="problem-expression-"].solved { position: relative; }
-.kids [id^="problem-expression-"].solved::after {
+.kids [id^="problem-expression-"]:is(.solved, .never, .always) { position: relative; }
+.kids [id^="problem-expression-"]:is(.solved, .never, .always)::after {
   content: 'Solved!';
   position: absolute; inset: 0; z-index: 5;
   display: flex; align-items: center; justify-content: center;
@@ -282,11 +282,14 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   pointer-events: none;
   animation: solved .5s ease-out;
 }
-.kids.party [id^="problem-expression-"].solved::after { color: #6be38c; opacity: .4; }
+.kids [id^="problem-expression-"]:is(.never, .always)::after { font-size: clamp(44px, 12vw, 90px); color: #2466b8; }
+.kids [id^="problem-expression-"].never::after { content: 'No answer!'; }
+.kids [id^="problem-expression-"].always::after { content: 'Always true!'; }
+.kids.party [id^="problem-expression-"]:is(.solved, .never, .always)::after { color: #6be38c; opacity: .4; }
 @keyframes solved { from { opacity: 0; transform: rotate(-6deg) scale(.6); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .kids .pop, .kids .nope, .party .can-match, .kids .solved::after { animation: none; }
+  .kids .pop, .kids .nope, .party .can-match, .kids :is(.solved, .never, .always)::after { animation: none; }
   .party .can-match { box-shadow: 0 0 16px 6px #ffd95a; }
   .hat-party, .puff { display: none; }
 }

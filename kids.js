@@ -216,6 +216,70 @@
     }
   }
 
+  const isNear = (a, b) => math.abs(math.subtract(a, b)) < 1e-6 * Math.max(1, math.abs(a))
+
+  // How far apart an equation's two sides are when its letters have these values
+  function gap (eq, values) {
+    const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+    const [a, b] = [left.evaluate(values), right.evaluate(values)]
+    return isNear(a, b) ? 0 : math.subtract(a, b)
+  }
+
+  /*
+   * For answers the bundle can't compare: those with letters left over, like x = 3 - y,
+   * and those with a ±. Tries numbers for the leftover letters and puts everything back
+   * into the original problem. Returns undefined for any other answer.
+   */
+  function worksInOriginal (problem) {
+    const rules = problem.currentProblemsState.map(asRule)
+    if (rules.includes(null)) return undefined
+    const solved = rules.map(rule => rule.letter)
+    const letters = [...new Set(problem.getVariables())]
+    const free = letters.filter(letter => !solved.includes(letter))
+    if (free.length === 0 && !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
+    const settled = new Set(solved).size === solved.length &&
+      rules.every(rule => !solved.some(letter => mentions(math.parse(rule.value), letter)))
+    // y = 2x + 3 just as it was given isn't an answer yet
+    const moved = problem.currentProblemsState.some((eq, i) => eq.toString() !== problem.originalProblems[i].toString())
+    if (!settled || !moved) return false
+    try {
+      return [1.37, 2.91, -4.53].every(seed => ['', '-'].every(sign => {
+        const values = {}
+        free.forEach((letter, i) => { values[letter] = seed + i * 1.19 })
+        const all = { ...values }
+        for (const { letter, value } of rules) all[letter] = math.evaluate(value.replace(/addSubtract\(/g, sign + '('), values)
+        return problem.originalProblems.every(eq => gap(eq, all) === 0)
+      }))
+    } catch (e) {
+      return false
+    }
+  }
+
+  /*
+   * 'never' for an equation like 3 = 4 and 'always' for one like 0 = 0, where the
+   * letters are all gone and no single answer exists. Otherwise null. The original
+   * problem has to agree, since multiplying both sides by 0 also gives 0 = 0.
+   */
+  function deadEnd (problem, eq) {
+    try {
+      const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+      const same = left.toString() === right.toString()
+      if (!same && eq.mathJsExpr.filter(n => n.isSymbolNode).length > 0) return null
+      if (!isFinished(eq)) return null
+      const end = same || gap(eq, {}) === 0 ? 'always' : 'never'
+      if (problem.originalProblems.length > 1) return problem.hasSolution() ? null : end
+      const gaps = [1.37, 2.91, -4.53].map(seed => {
+        const values = {}
+        problem.getVariables().forEach((letter, i) => { values[letter] = seed + i * 1.19 })
+        return gap(problem.originalProblems[0], values)
+      })
+      const agrees = end === 'always' ? gaps.every(g => g === 0) : gaps.every(g => g !== 0 && isNear(g, gaps[0]))
+      return agrees ? end : null
+    } catch (e) {
+      return null
+    }
+  }
+
   const isZero = term => numberIn(term.text) === 0
 
   // Two terms of one side combine if they are the same kind. Zero goes with anything.
@@ -821,6 +885,21 @@
     else if (!celebrated) hideBubble()
   }
 
+  // Marks each equation whose letters are all gone. Gives what to say about it, if any.
+  function showDeadEnds () {
+    let message
+    probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
+      const end = deadEnd(probWorkArea.problem, eq)
+      $('#problem-expression-' + i).toggleClass('never', end === 'never').toggleClass('always', end === 'always')
+      if (end === null || (message && end !== 'never')) return
+      const text = spacedText(eq.toString())
+      message = end === 'never'
+        ? text + ' can’t be true, so this problem has no answer. You didn’t do anything wrong!'
+        : text + ' is always true, so lots of answers work. You didn’t do anything wrong!'
+    })
+    return message
+  }
+
   const isSolved = () => $('.success-block-message').length > 0
 
   // Only about what the child can see: a phone hides the other equations of a system
@@ -828,7 +907,10 @@
     const shown = $('.problem-display-table > tbody > tr:not(.tab-hidden)')
     const eqs = probWorkArea.problem.currentProblemsState
     const rest = eqs.filter((eq, i) => shown.find('#problem-expression-' + i).length > 0)
-    if (isSolved()) {
+    const ends = showDeadEnds()
+    if (!isSolved() && ends) {
+      say(ends)
+    } else if (isSolved()) {
       say('Solved! Nothing left to do. Tap New Problem for another one!')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
       say('Nothing left to simplify here! Work on the other equation now.')
@@ -1292,18 +1374,30 @@
     // on its own, with nothing left to combine
     wrap(problemProto, 'isProblemSolved', original => function () {
       const eqs = this.currentProblemsState
-      if (!this.problemsSolved || !eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
+      if (!eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
+      if (worksInOriginal(this)) return true
+      if (!this.problemsSolved) return false // the bundle found no answers to compare
       const matches = eqs.length === 1 ? matchesAnswers(eqs[0], this.problemsSolved) : undefined
       return matches === undefined ? original.apply(this, arguments) : matches
+    })
+    // With no answers to list, the bundle leaves this unset and then every move fails
+    wrap(problemProto, 'modified', original => function () {
+      this.problemsSolved = this.problemsSolved || []
+      original.apply(this, arguments)
     })
     wrap(problemProto, 'updateSolvedSpan', original => function () {
       original.apply(this, arguments)
       const solved = isSolved()
       $('[id^="problem-expression-"]').toggleClass('solved', solved)
+      const ends = showDeadEnds()
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
+      } else if (!solved && ends) {
+        celebrated = true // keeps the move's own message from replacing this one
+        say(ends)
       } else if (!solved) {
+        if (celebrated) hideBubble() // undone, so the ending's message no longer fits
         celebrated = false
       }
     })
