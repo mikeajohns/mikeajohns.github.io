@@ -1,5 +1,5 @@
 /*
- * Kids layer for algebra.html: party hat mode, labelled buttons, and
+ * Kids layer for algebra.html: hints with themed badges, labelled buttons, and
  * drag-to-combine.
  *
  * This sits on top of the generated bundle and does not modify it. It relies on
@@ -94,15 +94,80 @@
     'Simplify Parentheses': 'simplifyParens'
   }
 
-  // Every kind of term gets its own shape AND color, so color is never the only clue.
-  const HATS = {
-    top: { color: '#1d5fd1', svg: '<path d="M11 5h18v18H11z"/><path d="M4 23h32v5H4z"/><path class="trim" d="M11 17h18v4H11z"/>' },
-    cone: { color: '#d3166b', svg: '<path d="M20 4 32 28H8z"/><circle class="trim" cx="20" cy="5" r="4"/><path class="trim" d="m13 18 14 4-1-3-11-4z"/>' },
-    beanie: { color: '#13793b', svg: '<path d="M6 25a14 14 0 0 1 28 0z"/><path d="M4 24h32v4H4z"/><path class="trim" d="M9 5h22v4H9z"/><path d="M19 7h2v6h-2z"/>' },
-    crown: { color: '#7135d4', svg: '<path d="M5 28V9l8 8 7-13 7 13 8-8v19z"/><circle class="trim" cx="20" cy="22" r="3"/>' },
-    star: { color: '#b8480a', svg: '<path d="m20 2 5 10 11 1-8 7 3 9-11-5-11 5 3-9-8-7 11-1z"/><circle class="trim" cx="20" cy="17" r="3"/>' },
-    cowboy: { color: '#0b7285', svg: '<path d="M12 22c0-20 5-15 8-13 3-2 8-7 8 13z"/><path d="M2 18c8 7 28 7 36 0-1 14-35 14-36 0z"/><path class="trim" d="M12 17h16v3H12z"/>' },
-    bow: { color: '#5a6577', svg: '<path d="m20 17-14-9v18zM20 17l14-9v18z"/><circle class="trim" cx="20" cy="17" r="5"/>' }
+  // Every kind of term gets its own badge: a color AND a shape, so color is never the
+  // only clue. A theme only changes the shapes, so switching never reshuffles the colors.
+  const BADGE_COLORS = {
+    number: '#1d5fd1',
+    pink: '#d3166b',
+    green: '#13793b',
+    purple: '#7135d4',
+    orange: '#b8480a',
+    teal: '#0b7285',
+    wrapped: '#5a6577'
+  }
+  const eyes = (...spots) => spots.map(([x, y, size = 3]) =>
+    '<circle class="eye" cx="' + x + '" cy="' + y + '" r="' + size + '"/>' +
+    '<circle class="pupil" cx="' + x + '" cy="' + y + '" r="' + size / 2 + '"/>').join('')
+
+  /*
+   * What a theme changes: the badges and the words about them. Its colors and pictures
+   * are in kids.css under [data-look]. The rules, tiles and buttons stay the same.
+   */
+  const THEMES = {
+    party: {
+      name: 'Party Hats',
+      one: 'hat',
+      many: 'hats',
+      wrapped: 'wrapped up',
+      stillWrapped: 'This one is still wrapped up.',
+      crossed: '',
+      solved: () => 'You found it!',
+      badges: {
+        number: '<path d="M11 5h18v18H11z"/><path d="M4 23h32v5H4z"/><path class="trim" d="M11 17h18v4H11z"/>',
+        pink: '<path d="M20 4 32 28H8z"/><circle class="trim" cx="20" cy="5" r="4"/><path class="trim" d="m13 18 14 4-1-3-11-4z"/>',
+        green: '<path d="M6 25a14 14 0 0 1 28 0z"/><path d="M4 24h32v4H4z"/><path class="trim" d="M9 5h22v4H9z"/><path d="M19 7h2v6h-2z"/>',
+        purple: '<path d="M5 28V9l8 8 7-13 7 13 8-8v19z"/><circle class="trim" cx="20" cy="22" r="3"/>',
+        orange: '<path d="m20 2 5 10 11 1-8 7 3 9-11-5-11 5 3-9-8-7 11-1z"/><circle class="trim" cx="20" cy="17" r="3"/>',
+        teal: '<path d="M12 22c0-20 5-15 8-13 3-2 8-7 8 13z"/><path d="M2 18c8 7 28 7 36 0-1 14-35 14-36 0z"/><path class="trim" d="M12 17h16v3H12z"/>',
+        wrapped: '<path d="m20 17-14-9v18zM20 17l14-9v18z"/><circle class="trim" cx="20" cy="17" r="5"/>'
+      }
+    },
+    pets: {
+      name: 'Pet Rescue',
+      one: 'pet',
+      many: 'pets',
+      wrapped: 'in a carrier',
+      stillWrapped: 'This one is still in its carrier.',
+      crossed: 'Through the pet door! ',
+      solved: letters => (letters.length === 1 ? letters[0] + ' is' : letters.join(' and ') + ' are') + ' safe at home!',
+      badges: {
+        number: '<path d="M4 23a14 15 0 0 1 28 0z"/><circle cx="35" cy="18" r="5"/><path d="M7 23h6v6H7zM23 23h6v6h-6z"/><path class="trim" d="m18 11 5 3v5h-10v-5z"/>' + eyes([36, 17, 1.8]),
+        pink: '<path d="M8 1l8 6h8l8-6v16a12 12 0 0 1-24 0z"/><path class="trim" d="M17.5 20h5L20 23z"/>' + eyes([15, 14], [25, 14]),
+        green: '<path d="M12 4C3 2 2 14 5 22c6 0 7-8 7-18zM28 4c9-2 10 10 7 18-6 0-7-8-7-18z"/><ellipse cx="20" cy="15" rx="10" ry="13"/><ellipse class="trim" cx="20" cy="21" rx="6" ry="4.5"/><circle class="pupil" cx="20" cy="19" r="2"/>' + eyes([16, 11, 2.6], [24, 11, 2.6]),
+        purple: '<ellipse cx="16" cy="15" rx="14" ry="10"/><path d="m27 15 12-10v20z"/><path class="trim" d="M18 6c3 5 3 13 0 18l4-1c3-5 3-11 0-16z"/>' + eyes([9, 13]),
+        orange: '<circle cx="20" cy="14" r="11"/><path d="M12 13 1 7v14zM15 24h3v6h-3zM21 24h3v6h-3z"/><path class="trim" d="m30 10 9 4-9 4z"/>' + eyes([24, 11]),
+        teal: '<ellipse cx="13" cy="8" rx="4.5" ry="8"/><ellipse cx="27" cy="8" rx="4.5" ry="8"/><circle cx="20" cy="19" r="11"/><path class="trim" d="M12 4h2v8h-2zM26 4h2v8h-2zM18 22h4l-2 3z"/>' + eyes([16, 17, 2.6], [24, 17, 2.6]),
+        wrapped: '<path d="M13 8V1h14v7h-3V4h-8v4z"/><path d="M4 7h32v22H4z"/><path class="eye" d="M9 12h22v12H9z"/><path d="M13 12h2v12h-2zM19 12h2v12h-2zM25 12h2v12h-2z"/>'
+      }
+    },
+    aliens: {
+      name: 'Space Aliens',
+      one: 'alien',
+      many: 'aliens',
+      wrapped: 'in a spaceship',
+      stillWrapped: 'This one is still in its spaceship.',
+      crossed: 'Through the wormhole! ',
+      solved: () => 'Blast off!',
+      badges: {
+        number: '<path d="M8 8h24v20H8zM3 13h4v9H3zM33 13h4v9h-4zM19 2h2v6h-2z"/><circle class="trim" cx="20" cy="3" r="3"/><path class="trim" d="M13 21h14v3H13z"/>' + eyes([15, 15], [25, 15]),
+        pink: '<circle cx="20" cy="18" r="12"/><path d="M19 2h2v6h-2z"/><circle class="trim" cx="20" cy="3" r="3"/>' + eyes([20, 17, 6]),
+        green: '<ellipse cx="20" cy="18" rx="17" ry="11"/><path d="m8 2 6 9-4 2zM32 2l-6 9 4 2z"/>' + eyes([10, 17], [20, 15], [30, 17]),
+        purple: '<path d="m20 0 5 6 8-3-1 9 8 4-7 5 1 8-14-2-14 2 1-8-7-5 8-4-1-9 8 3z"/><path class="trim" d="M15 21h10v2H15z"/>' + eyes([15, 14], [25, 14]),
+        orange: '<path d="M7 30c0-13 5-17 13-17s13 4 13 17zM11 8h4l4 9h-4zM25 8h4l-4 9h-4z"/><circle cx="12" cy="7" r="6.5"/><circle cx="28" cy="7" r="6.5"/><path class="trim" d="M14 21h12a6 5 0 0 1-12 0z"/>' + eyes([12, 7, 4.4], [28, 7, 4.4]),
+        teal: '<path d="M7 15a13 14 0 0 1 26 0v14l-5-5-4 5-4-5-4 5-4-5-5 5z"/>' + eyes([15, 13], [25, 13]),
+        wrapped: '<path class="trim" d="M10 14a10 11 0 0 1 20 0z"/><path d="M1 19c0-8 38-8 38 0s-38 8-38 0z"/><path d="m9 24-3 5h3l3-4zM31 24l3 5h-3l-3-4z"/><circle class="eye" cx="10" cy="19" r="2"/><circle class="eye" cx="20" cy="20" r="2"/><circle class="eye" cx="30" cy="19" r="2"/>'
+      }
+    }
   }
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
@@ -112,13 +177,15 @@
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
-    'Stuck? Tap Hint. Matching tiles wear matching hats until you make a move.'
+    'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
+    'Tap Theme to pick party hats, pets or aliens.'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
 
-  let hatByKind = {}
-  let party = false // hats, colors and hints only show while this is on
+  let theme = THEMES.party
+  let badgeByKind = {}
+  let party = false // badges, colors and hints only show while this is on
   let celebrated = false
   let bubbleTimer
   let dragLimit
@@ -732,30 +799,30 @@
     return pretty((term.op === '-' ? '-' : '') + term.text).replace(/^−−/, '')
   }
 
-  // ---------- hats ----------
+  // ---------- badges ----------
 
-  function hatFor (kind) {
-    if (!hatByKind[kind]) {
-      const taken = Object.values(hatByKind)
+  function badgeFor (kind) {
+    if (!badgeByKind[kind]) {
+      const taken = Object.values(badgeByKind)
       let order
-      if (kind === NUMBER) order = ['top']
-      else if (kind === GROUP) order = ['bow']
-      else if (/\^/.test(kind)) order = ['crown', 'star', 'cowboy', 'beanie', 'cone']
-      else if (/\*/.test(kind)) order = ['star', 'cowboy', 'crown', 'beanie', 'cone']
-      else order = ['cone', 'beanie', 'cowboy', 'star', 'crown']
-      hatByKind[kind] = order.find(h => !taken.includes(h)) || order[0]
+      if (kind === NUMBER) order = ['number']
+      else if (kind === GROUP) order = ['wrapped']
+      else if (/\^/.test(kind)) order = ['purple', 'orange', 'teal', 'green', 'pink']
+      else if (/\*/.test(kind)) order = ['orange', 'teal', 'purple', 'green', 'pink']
+      else order = ['pink', 'green', 'teal', 'orange', 'purple']
+      badgeByKind[kind] = order.find(b => !taken.includes(b)) || order[0]
     }
-    return hatByKind[kind]
+    return badgeByKind[kind]
   }
 
-  function hatHtml (hat) {
-    return '<span class="hat" aria-hidden="true" style="--kind:' + HATS[hat].color + '">' +
-      '<svg viewBox="0 0 40 30">' + HATS[hat].svg + '</svg></span>'
+  function badgeHtml (badge, from = theme) {
+    return '<span class="hat" aria-hidden="true" style="--kind:' + BADGE_COLORS[badge] + '">' +
+      '<svg viewBox="0 0 40 30">' + from.badges[badge] + '</svg></span>'
   }
 
   function kindName (kind) {
     if (kind === NUMBER) return 'numbers'
-    if (kind === GROUP) return 'wrapped up'
+    if (kind === GROUP) return theme.wrapped
     return pretty(kind)
   }
 
@@ -782,12 +849,12 @@
         const tiles = sideTiles(eqIdx, side)
         if (!terms || tiles.length !== terms.length) continue
         terms.forEach((term, i) => {
-          const hat = hatFor(term.kind)
+          const badge = badgeFor(term.kind)
           if (!kindsOnBoard.includes(term.kind)) kindsOnBoard.push(term.kind)
           const tile = tiles.eq(i)
           tile.children('.hat').remove()
-          tile.prepend(hatHtml(hat))
-            .css('--kind', HATS[hat].color)
+          tile.prepend(badgeHtml(badge))
+            .css('--kind', BADGE_COLORS[badge])
             .toggleClass('frosty', term.signed ? math.smaller(term.signed, 0) : term.op === '-')
             .toggleClass('can-match', hasMatch(terms, i, readyToCombine))
             .toggleClass('match-later', hasMatch(terms, i, canCombine))
@@ -836,7 +903,7 @@
   }
 
   function drawLegend (kinds) {
-    const items = kinds.map(k => '<li>' + hatHtml(hatFor(k)) + '<span></span></li>').join('')
+    const items = kinds.map(k => '<li>' + badgeHtml(badgeFor(k)) + '<span></span></li>').join('')
     const legend = $('#kids-legend').html(items)
     legend.find('li > span:last-child').each((i, el) => { el.textContent = kindName(kinds[i]) })
     if ($('.frosty').length > 0) {
@@ -864,7 +931,7 @@
     })
   }
 
-  // ---------- party hat mode ----------
+  // ---------- hint mode ----------
 
   function setParty (on) {
     party = on
@@ -909,17 +976,17 @@
     } else if (shown.find('.can-match.is-zero').length > 0) {
       say('Zero goes with anything! Drag the 0 onto any tile on its side.')
     } else if (shown.find('.can-match').length > 0) {
-      say('Glowing tiles with the same hat can combine. Drag one onto the other!')
+      say('Glowing tiles with the same ' + theme.one + ' can combine. Drag one onto the other!')
     } else if (shown.find('.match-later').length > 0) {
-      say('Some hats match, but simplify each tile first. Try a glowing button!')
+      say('Some ' + theme.many + ' match, but simplify each tile first. Try a glowing button!')
     } else if (shown.find('.would-help').length > 0) {
-      say('No matching hats on the same side. Try a glowing button, or move a tile across.')
+      say('No matching ' + theme.many + ' on the same side. Try a glowing button, or move a tile across.')
     } else {
-      say('No matching hats on the same side. Try moving a tile across the =.')
+      say('No matching ' + theme.many + ' on the same side. Try moving a tile across the =.')
     }
   }
 
-  // With party hats on, light up the buttons that would change something right now
+  // While Hint is on, light up the buttons that would change something right now
   function updateHints () {
     $('.would-help').removeClass('would-help')
     if (!party || isSolved()) return
@@ -974,16 +1041,17 @@
   }
 
   function celebrate () {
-    say('Solved! You found it!')
-    const hats = Object.keys(HATS)
+    say('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    const badges = Object.keys(BADGE_COLORS)
     const shower = $('<div class="hat-party" aria-hidden="true"></div>')
     for (let i = 0; i < 28; i++) {
-      shower.append($(hatHtml(hats[i % hats.length])).css({
+      shower.append($(badgeHtml(badges[i % badges.length])).css({
         left: Math.random() * 96 + '%',
         animationDelay: Math.random() * 0.9 + 's',
         '--spin': (Math.random() * 720 - 360) + 'deg'
       }))
     }
+    if (theme === THEMES.aliens) shower.append('<div class="rocket"></div>')
     $('body').append(shower)
     setTimeout(() => shower.remove(), 4000)
   }
@@ -1286,8 +1354,8 @@
       const rough = [a, b].filter(term => !isSimplified(term)).map(term => pretty(term.text))
       return 'Not yet! Simplify ' + rough.join(' and ') + ' first, then combine.'
     }
-    if (a.kind === GROUP || b.kind === GROUP) return 'This one is still wrapped up. Unwrap it before combining.'
-    if (party) return 'Different hats can’t combine. Look for two that match.'
+    if (a.kind === GROUP || b.kind === GROUP) return theme.stillWrapped + ' Unwrap it before combining.'
+    if (party) return 'Different ' + theme.many + ' can’t combine. Look for two that match.'
     return 'Those are different kinds, so they can’t combine. Tap Hint for help!'
   }
 
@@ -1304,7 +1372,7 @@
 
     const [first, second] = [Math.min(from.i, to), Math.max(from.i, to)]
     const { side: newSide, result, landed } = combineTerms(terms, from.i, to)
-    const color = party ? HATS[hatFor(terms[to].kind)].color : '#6f86a3'
+    const color = party ? BADGE_COLORS[badgeFor(terms[to].kind)] : '#6f86a3'
     changeSide(eq, side, newSide)
 
     if (landed >= 0) animateTile(sideTiles(eqIdx, side).eq(landed), 'pop')
@@ -1342,7 +1410,7 @@
       $(this.filterText).scrollLeft(scrolled) // redrawing would jump back to the left end
     })
 
-    // One look per move: the hats come off once the equation actually changes
+    // One look per move: the badges come off once the equation actually changes
     wrap(expression.Expression.prototype, 'onModify', original => function () {
       const changed = this.toString() !== this.kidsLastDrawn
       original.apply(this, arguments)
@@ -1354,8 +1422,8 @@
       original.apply(this, arguments)
       if (celebrated) return
       say({
-        '+': 'Took away ' + thing + ' from both sides',
-        '-': 'Added ' + thing + ' to both sides',
+        '+': theme.crossed + 'Took away ' + thing + ' from both sides',
+        '-': theme.crossed + 'Added ' + thing + ' to both sides',
         '*': 'Divided both sides by ' + thing,
         '/': 'Multiplied both sides by ' + thing
       }[op])
@@ -1395,8 +1463,9 @@
       }
     })
     wrap(problemProto, 'draw', original => function () {
-      hatByKind = {}
+      badgeByKind = {}
       celebrated = false
+      $('.hat-party').remove() // still falling for the last problem
       hideBubble()
       original.apply(this, arguments)
       afterDraw()
@@ -1462,16 +1531,51 @@
     $('#kids-labels').attr('aria-expanded', String(on)).text(on ? 'Shrink Buttons' : 'Show Button Names')
   }
 
+  // An unknown or missing name gives the party hats
+  function setTheme (key) {
+    if (!Object.keys(THEMES).includes(key)) key = 'party'
+    theme = THEMES[key]
+    $('body').attr('data-look', key)
+    $('#kids-party .theme-icon').html(badgeHtml('pink'))
+  }
+
+  function openThemes () {
+    const choices = $('<div class="kids-themes" role="group" aria-label="Theme"></div>')
+    const showChosen = () => choices.children().each(function () {
+      $(this).attr('aria-pressed', String(THEMES[this.dataset.key] === theme))
+    })
+    for (const key in THEMES) {
+      $('<button type="button"><span></span><b></b></button>').attr('data-key', key).appendTo(choices)
+        .on('click', () => {
+          setTheme(key)
+          remember('ALGEBRA_THEME', key)
+          decorate()
+          showChosen()
+          if (party) sayHint()
+          else if (!celebrated) hideBubble() // it may be in the old theme's words
+        })
+        .find('b').text(THEMES[key].name)
+        .prev().html(['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join(''))
+    }
+    showChosen()
+    const dialog = openDialog('Pick a theme').addClass('theme-dialog').attr('aria-label', 'Pick a theme')
+    dialog.children('p').after(choices)
+    choices.children('[aria-pressed="true"]').trigger('focus')
+  }
+
   function buildToolbar () {
     $('#problem-working-area').before(
       '<div id="kids-bar">' +
         '<button type="button" id="kids-party" aria-pressed="false">' +
-          hatHtml('cone') + 'Hint</button>' +
+          '<span class="theme-icon"></span>Hint</button>' +
         '<button type="button" id="kids-labels"></button>' +
-        '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
+        '<button type="button" id="kids-theme" aria-label="Theme"><span aria-hidden="true">🎨</span><b>Theme</b></button>' +
+        '<ul id="kids-legend" aria-label="What each picture means"></ul>' +
       '</div>' +
       '<div id="kids-bubble" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))
+    $('#kids-theme').on('click', openThemes)
+    setTheme(remember('ALGEBRA_THEME'))
     $('#kids-labels').on('click', () => {
       const on = $('body').hasClass('icons-only')
       setLabels(on)

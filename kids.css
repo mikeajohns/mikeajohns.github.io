@@ -12,6 +12,9 @@ body.kids {
   --slot: #e2f1ff;
   --slot-line: #2466b8;
   --slot-hover: #b5dbff;
+  --accent: #ffd95a;
+  --accent-ink: #35104f;
+  --accent-edge: #c98a00;
   margin: 0;
   padding: 16px clamp(12px, 3vw, 40px) 48px;
   min-height: 100vh;
@@ -153,8 +156,8 @@ body.kids {
 .kids-slider input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 48px; margin: 0; background: transparent; cursor: grab; }
 .kids-slider input::-webkit-slider-runnable-track { height: 40px; border-radius: 20px; background: var(--board); box-shadow: inset 0 0 0 3px var(--line); }
 .kids-slider input::-moz-range-track { height: 40px; border-radius: 20px; background: var(--board); box-shadow: inset 0 0 0 3px var(--line); }
-.kids-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 40px; border-radius: 20px; background: #1d5fd1 radial-gradient(circle, #fff 0 3px, transparent 4px) center / 14px 14px no-repeat; }
-.kids-slider input::-moz-range-thumb { width: var(--thumb); height: 40px; border: 0; border-radius: 20px; background: #1d5fd1; }
+.kids-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 40px; border-radius: 20px; background: var(--button) radial-gradient(circle, #fff 0 3px, transparent 4px) center / 14px 14px no-repeat; }
+.kids-slider input::-moz-range-thumb { width: var(--thumb); height: 40px; border: 0; border-radius: 20px; background: var(--button); }
 .kids-slider input:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; border-radius: 20px; }
 
 /* ---- tiles ---- */
@@ -185,6 +188,8 @@ body.kids {
 .kids .hat { display: inline-block; width: 36px; height: 27px; }
 .kids .hat svg { display: block; width: 100%; height: 100%; fill: var(--kind); }
 .kids .hat .trim { fill: #ffd95a; }
+.kids .hat .eye { fill: #fff; }
+.kids .hat .pupil { fill: #17264d; }
 .kids .draggable-term > .hat { position: absolute; left: 50%; top: -22px; margin-left: -22px; width: 44px; height: 33px; }
 
 .kids .kids-ghost { position: fixed; z-index: 50; box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 6px 6px rgb(23 38 77 / .35)); }
@@ -194,12 +199,12 @@ body.kids {
 
 /* ---- drop targets ---- */
 .kids .ui-droppable { border-style: dashed; }
-.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: #e2f1ff; border-color: #2466b8; }
-.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: #b5dbff; }
+.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: var(--slot); border-color: var(--slot-line); }
+.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: var(--slot-hover); }
 .kids .draggable-term.ui-droppable { border-style: solid; }
 .kids .draggable-term.tile-hover { background: color-mix(in srgb, var(--tile) 40%, #fff); }
 
-/* ---- party hat mode: the only time hats, kind colors and hints appear ---- */
+/* ---- hint mode: the only time badges, kind colors and hints appear ---- */
 body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { display: none; }
 .kids.party .draggable-term { --tile: var(--kind); }
 .kids.party .draggable-term.frosty { background: repeating-linear-gradient(135deg, #e3f6ff 0 8px, #f7fdff 8px 16px); border-style: dashed; }
@@ -227,18 +232,18 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 /* math and messages sit on solid patches: a dot beside them could read as "times" or a decimal point */
 .kids.party .expression-table { background: var(--board); border-radius: 18px; box-shadow: 0 0 12px 10px var(--board); }
 .kids.party [id^="problem-original-state-"], .kids.party .kids-group, .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
-.kids.party button:not(.action-button) { background: #7a43a8; }
-.kids.party #kids-tabs button[aria-pressed="true"], .kids.party #startProblem, .kids.party .kids-choices button[aria-pressed="true"], .kids.party #checkManualEntryCB:checked { background: #ffd95a; color: #35104f; box-shadow: 0 4px 0 #c98a00; }
-.kids.party #checkManualEntryCB:checked::before { background: #35104f; }
+.kids.party button:not(.action-button) { background: var(--button); }
+.kids.party #kids-tabs button[aria-pressed="true"], .kids.party #startProblem, .kids.party .kids-choices button[aria-pressed="true"], .kids.party #checkManualEntryCB:checked { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
+.kids.party #checkManualEntryCB:checked::before { background: var(--accent-ink); }
 .kids.party #problemSelectionArea :focus-visible { outline-color: #fff; }
-.kids.party #kids-party { background: #ffd95a; color: #35104f; box-shadow: 0 4px 0 #c98a00; }
-.kids.party .action-button.would-help { background: #ffd95a; color: #35104f; box-shadow: 0 5px 0 #c98a00, 0 0 20px #ffd95a; }
+.kids.party #kids-party { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
+.kids.party .action-button.would-help { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-edge), 0 0 20px #ffd95a; }
 .party .draggable-term { color: #17264d; }
 .party .can-match { animation: glow .8s ease-in-out infinite alternate; }
 .party .frost-chip { background: #e3f6ff; }
 .party #kids-legend { padding: 6px 14px; border-radius: 14px; background: #fff; color: #17264d; }
-.kids.party .side-0.ui-droppable, .kids.party .side-2.ui-droppable { background: #7a43a8; border-color: #ffd95a; }
-.kids.party .side-0.ui-droppable-active, .kids.party .side-2.ui-droppable-active { background: #9a62c8; }
+.kids.party .side-0.ui-droppable, .kids.party .side-2.ui-droppable { background: var(--button); border-color: #ffd95a; }
+.kids.party .side-0.ui-droppable-active, .kids.party .side-2.ui-droppable-active { background: var(--slot-hover); }
 @keyframes glow {
   from { box-shadow: 0 0 6px 2px #ffd95a; }
   to { box-shadow: 0 0 24px 9px #ffd95a; }
@@ -282,7 +287,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   pointer-events: none;
   animation: solved .5s ease-out;
 }
-.kids [id^="problem-expression-"]:is(.never, .always)::after { font-size: clamp(44px, 12vw, 90px); color: #2466b8; }
+.kids [id^="problem-expression-"]:is(.never, .always)::after { font-size: clamp(44px, 12vw, 90px); color: var(--slot-line); }
 .kids [id^="problem-expression-"].never::after { content: 'No answer!'; }
 .kids [id^="problem-expression-"].always::after { content: 'Always true!'; }
 .kids.party [id^="problem-expression-"]:is(.solved, .never, .always)::after { color: #6be38c; opacity: .4; }
@@ -328,3 +333,58 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids.party #kids-tabs button.picked[aria-pressed="true"]::after { color: inherit; }
 .kids .action-button[title="Mark to Substitute"][aria-pressed="true"] { background: #f0a800; color: #17264d; box-shadow: 0 5px 0 #a87400; }
 .kids.one-equation .action-button:is([title="Mark to Substitute"], [title="Substitute"]) { display: none; }
+
+/* ---- themes: party hats are the default look above ---- */
+#kids-theme { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 600px) { #kids-theme b { display: none; } }
+.theme-icon { display: flex; }
+.theme-dialog p { font-size: 22px; font-weight: 600; }
+.kids-dialog .kids-themes { flex-wrap: wrap; margin-bottom: 22px; }
+.kids .kids-themes button { display: flex; flex: 1 1 150px; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; background: #fff; color: #17264d; box-shadow: inset 0 0 0 3px var(--line); }
+.kids .kids-themes button[aria-pressed="true"] { box-shadow: inset 0 0 0 5px #f0a800; }
+.kids-themes button span:not(.hat) { display: grid; grid-template-columns: auto auto; gap: 6px 12px; }
+
+body.kids[data-look="pets"] {
+  --sky: #fbe8cc; --board: #fffdf8; --ink: #3a2412; --line: #dcb88a;
+  --button: #2b774b; --button-edge: #184a2d; --slot: #e6f5e4; --slot-line: #2b774b; --slot-hover: #bfe5bf;
+}
+body.kids.party[data-look="pets"] {
+  --sky: #1d4a34; --board: #2a6446; --ink: #f4fff3; --line: #0f2e1f;
+  --button: #35774f; --button-edge: #0f2e1f; --slot: #2a6446; --slot-line: #a3dcb3; --slot-hover: #4d946a; --accent-ink: #12351f;
+}
+body.kids[data-look="aliens"] {
+  --sky: #ddd8fa; --board: #ffffff; --ink: #1c1442; --line: #ab9de2;
+  --button: #5638bd; --button-edge: #33207f; --slot: #efebff; --slot-line: #5638bd; --slot-hover: #cfc3ff;
+}
+body.kids.party[data-look="aliens"] {
+  --sky: #0b1030; --board: #1a2356; --ink: #eef1ff; --line: #050819;
+  --button: #3a479c; --button-edge: #050819; --slot: #1a2356; --slot-line: #93a5ff; --slot-hover: #4b5bbd; --accent-ink: #1a1550;
+}
+.kids.party[data-look="pets"], .kids.party[data-look="pets"] [id^="problem-expression-"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='130' fill='%23fff' fill-opacity='.13'%3E%3Cg transform='translate(22 26) rotate(-18)'%3E%3Cellipse cy='9' rx='10' ry='8'/%3E%3Ccircle cx='-11' cy='-3' r='4'/%3E%3Ccircle cx='-4' cy='-9' r='4'/%3E%3Ccircle cx='4' cy='-9' r='4'/%3E%3Ccircle cx='11' cy='-3' r='4'/%3E%3C/g%3E%3Cg transform='translate(100 90) rotate(20)'%3E%3Cellipse cy='9' rx='10' ry='8'/%3E%3Ccircle cx='-11' cy='-3' r='4'/%3E%3Ccircle cx='-4' cy='-9' r='4'/%3E%3Ccircle cx='4' cy='-9' r='4'/%3E%3Ccircle cx='11' cy='-3' r='4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 150px 130px; background-position: 0 0;
+}
+.kids.party[data-look="aliens"], .kids.party[data-look="aliens"] [id^="problem-expression-"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180'%3E%3Cg fill='%23fff'%3E%3Cpath d='m30 22 2 7 7 2-7 2-2 7-2-7-7-2 7-2z'/%3E%3Cpath d='m170 60 2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23ffd95a'/%3E%3Cpath d='m95 140 2 6 6 2-6 2-2 6-2-6-6-2 6-2z' fill='%239fd8ff'/%3E%3Ccircle cx='70' cy='75' r='1.5'/%3E%3Ccircle cx='130' cy='20' r='1.5'/%3E%3Ccircle cx='200' cy='130' r='1.5'/%3E%3Ccircle cx='20' cy='110' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 220px 180px; background-position: 0 0;
+}
+
+/* The way across the =, open while a tile of that equation is being dragged */
+.kids .side-0 + td { position: relative; }
+.kids .side-0 + td > * { position: relative; }
+.kids:is([data-look="pets"], [data-look="aliens"]) [id^="problem-expression-"]:has(.ui-draggable-dragging) .side-0 + td::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 58px; height: 70px; margin: -35px 0 0 -29px;
+  background: center / contain no-repeat; animation: pop .35s ease-out; pointer-events: none;
+}
+.kids[data-look="pets"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M3 68V29a26 26 0 0 1 52 0v39z' fill='%23fff3dc' stroke='%23a9692c' stroke-width='6'/%3E%3C/svg%3E") !important; }
+.kids[data-look="aliens"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cg fill='none' stroke-width='5'%3E%3Cellipse cx='29' cy='35' rx='26' ry='32' fill='%23e6ddff' stroke='%237a4be0'/%3E%3Cellipse cx='29' cy='35' rx='19' ry='24' stroke='%23b79cf5' stroke-dasharray='22 9'/%3E%3C/g%3E%3C/svg%3E") !important; }
+.kids.party:is([data-look="pets"], [data-look="aliens"]) [id^="problem-expression-"]:has(.ui-draggable-dragging) .side-0 + td { color: #17264d; }
+
+/* Aliens float up with a rocket instead of falling */
+.kids[data-look="aliens"] .hat-party .hat { top: auto; bottom: -50px; animation-name: rise; }
+@keyframes rise { to { transform: translateY(-115vh) rotate(calc(var(--spin) / 12)); } }
+.rocket {
+  position: absolute; left: 50%; bottom: -230px; width: 110px; height: 220px; margin-left: -55px; animation: launch 2.6s ease-in both;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 120'%3E%3Cpath d='m20 82 10 36 10-36z' fill='%23ffb02e'/%3E%3Cpath d='m25 82 5 22 5-22z' fill='%23fff3b0'/%3E%3Cpath d='M16 52 4 78l14-6zM44 52l12 26-14-6z' fill='%23d3166b'/%3E%3Cpath d='M30 2c18 18 18 52 12 80H18C12 54 12 20 30 2z' fill='%23fff' stroke='%23332080' stroke-width='3'/%3E%3Ccircle cx='30' cy='38' r='8' fill='%236fd8ff' stroke='%23332080' stroke-width='3'/%3E%3C/svg%3E");
+}
+@keyframes launch { 20% { transform: translateY(-60px); } to { transform: translateY(-125vh); } }
