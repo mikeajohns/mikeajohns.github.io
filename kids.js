@@ -195,6 +195,8 @@
       : { 0: readTerms(parts[0]) }
   }
 
+  const lettersIn = eq => [...new Set(eq.mathJsExpr.filter((n, path) => n.isSymbolNode && path !== 'fn').map(n => n.name))]
+
   // Bare: (x) still has to be unwrapped
   function hasLetterAlone (eq) {
     const [left, , right] = guis.splitComparison(eq.mathJsExpr)
@@ -226,32 +228,19 @@
   }
 
   /*
-   * For answers the bundle can't compare: those with letters left over, like x = 3 - y,
-   * and those with a ±. Tries numbers for the leftover letters and puts everything back
-   * into the original problem. Returns undefined for any other answer.
+   * The bundle can't compare every answer that has a ±, so this puts both of its values
+   * back into the original problem. Returns undefined for any other answer.
    */
   function worksInOriginal (problem) {
     const rules = problem.currentProblemsState.map(asRule)
-    if (rules.includes(null)) return undefined
-    const solved = rules.map(rule => rule.letter)
-    const letters = [...new Set(problem.getVariables())]
-    const free = letters.filter(letter => !solved.includes(letter))
-    if (free.length === 0 && !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
-    const settled = new Set(solved).size === solved.length &&
-      rules.every(rule => !solved.some(letter => mentions(math.parse(rule.value), letter)))
-    // y = 2x + 3 already had its y alone, so shuffling it around never solves it
-    const given = problem.originalProblems.flatMap(eq => guis.splitComparison(eq.mathJsExpr))
-      .filter(side => side.isNode && withoutParens(side).isSymbolNode).map(side => withoutParens(side).name)
-    if (!settled || (free.length > 0 && solved.every(letter => given.includes(letter)))) return false
+    if (rules.includes(null) || !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
     try {
-      return [1.37, 2.91, -4.53].every(seed => ['', '-'].every(sign => {
+      return ['', '-'].every(sign => {
         const values = {}
-        free.forEach((letter, i) => { values[letter] = seed + i * 1.19 })
-        const all = { ...values }
-        for (const { letter, value } of rules) all[letter] = math.evaluate(value.replace(/addSubtract\(/g, sign + '('), values)
-        return problem.originalProblems.every(eq => gap(eq, all) === 0)
-      }))
-    } catch (e) {
+        for (const { letter, value } of rules) values[letter] = math.evaluate(value.replace(/addSubtract\(/g, sign + '('))
+        return problem.originalProblems.every(eq => gap(eq, values) === 0)
+      })
+    } catch (e) { // another letter is left over
       return false
     }
   }
@@ -913,6 +902,8 @@
       say(ends)
     } else if (isSolved()) {
       say('Solved! Nothing left to do. Tap New Problem for another one!')
+    } else if (eqs.length === 1 && lettersIn(eqs[0]).length > 1 && hasLetterAlone(eqs[0]) && isFinished(eqs[0])) {
+      say('Nothing left to simplify! But one equation isn’t enough to find ' + lettersIn(eqs[0]).join(' and ') + '.')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
       say('Nothing left to simplify here! Work on the other equation now.')
     } else if (shown.find('.can-match.is-zero').length > 0) {
@@ -1376,6 +1367,7 @@
     wrap(problemProto, 'isProblemSolved', original => function () {
       const eqs = this.currentProblemsState
       if (!eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
+      if (eqs.some(eq => lettersIn(eq).length > 1)) return false // x = 3 - y isn't an answer
       if (worksInOriginal(this)) return true
       if (!this.problemsSolved) return false // the bundle found no answers to compare
       const matches = eqs.length === 1 ? matchesAnswers(eqs[0], this.problemsSolved) : undefined
