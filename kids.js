@@ -1,5 +1,5 @@
 /*
- * Kids layer for algebra.html: party hat mode, labelled buttons, and
+ * Kids layer for algebra.html: hints with themed badges, labelled buttons, and
  * drag-to-combine.
  *
  * This sits on top of the generated bundle and does not modify it. It relies on
@@ -78,7 +78,7 @@
     'Solve for Quadratic': 'Solve Squares',
     'Order Terms': 'Line Up',
     Undo: 'Go Back',
-    'Copy Equation': 'Copy It',
+    'Mark to Substitute': 'Pick It',
     Substitute: 'Swap In',
     'Edit expression': 'Rewrite'
   }
@@ -94,15 +94,80 @@
     'Simplify Parentheses': 'simplifyParens'
   }
 
-  // Every kind of term gets its own shape AND color, so color is never the only clue.
-  const HATS = {
-    top: { color: '#1d5fd1', svg: '<path d="M11 5h18v18H11z"/><path d="M4 23h32v5H4z"/><path class="trim" d="M11 17h18v4H11z"/>' },
-    cone: { color: '#d3166b', svg: '<path d="M20 4 32 28H8z"/><circle class="trim" cx="20" cy="5" r="4"/><path class="trim" d="m13 18 14 4-1-3-11-4z"/>' },
-    beanie: { color: '#13793b', svg: '<path d="M6 25a14 14 0 0 1 28 0z"/><path d="M4 24h32v4H4z"/><path class="trim" d="M9 5h22v4H9z"/><path d="M19 7h2v6h-2z"/>' },
-    crown: { color: '#7135d4', svg: '<path d="M5 28V9l8 8 7-13 7 13 8-8v19z"/><circle class="trim" cx="20" cy="22" r="3"/>' },
-    star: { color: '#b8480a', svg: '<path d="m20 2 5 10 11 1-8 7 3 9-11-5-11 5 3-9-8-7 11-1z"/><circle class="trim" cx="20" cy="17" r="3"/>' },
-    cowboy: { color: '#0b7285', svg: '<path d="M12 22c0-20 5-15 8-13 3-2 8-7 8 13z"/><path d="M2 18c8 7 28 7 36 0-1 14-35 14-36 0z"/><path class="trim" d="M12 17h16v3H12z"/>' },
-    bow: { color: '#5a6577', svg: '<path d="m20 17-14-9v18zM20 17l14-9v18z"/><circle class="trim" cx="20" cy="17" r="5"/>' }
+  // Every kind of term gets its own badge: a color AND a shape, so color is never the
+  // only clue. A theme only changes the shapes, so switching never reshuffles the colors.
+  const BADGE_COLORS = {
+    number: '#1d5fd1',
+    pink: '#d3166b',
+    green: '#13793b',
+    purple: '#7135d4',
+    orange: '#b8480a',
+    teal: '#0b7285',
+    wrapped: '#5a6577'
+  }
+  const eyes = (...spots) => spots.map(([x, y, size = 3]) =>
+    '<circle class="eye" cx="' + x + '" cy="' + y + '" r="' + size + '"/>' +
+    '<circle class="pupil" cx="' + x + '" cy="' + y + '" r="' + size / 2 + '"/>').join('')
+
+  /*
+   * What a theme changes: the badges and the words about them. Its colors and pictures
+   * are in kids.css under [data-look]. The rules, tiles and buttons stay the same.
+   */
+  const THEMES = {
+    party: {
+      name: 'Party Hats',
+      one: 'hat',
+      many: 'hats',
+      wrapped: 'wrapped up',
+      stillWrapped: 'This one is still wrapped up.',
+      crossed: '',
+      solved: () => 'You found it!',
+      badges: {
+        number: '<path d="M11 5h18v18H11z"/><path d="M4 23h32v5H4z"/><path class="trim" d="M11 17h18v4H11z"/>',
+        pink: '<path d="M20 4 32 28H8z"/><circle class="trim" cx="20" cy="5" r="4"/><path class="trim" d="m13 18 14 4-1-3-11-4z"/>',
+        green: '<path d="M6 25a14 14 0 0 1 28 0z"/><path d="M4 24h32v4H4z"/><path class="trim" d="M9 5h22v4H9z"/><path d="M19 7h2v6h-2z"/>',
+        purple: '<path d="M5 28V9l8 8 7-13 7 13 8-8v19z"/><circle class="trim" cx="20" cy="22" r="3"/>',
+        orange: '<path d="m20 2 5 10 11 1-8 7 3 9-11-5-11 5 3-9-8-7 11-1z"/><circle class="trim" cx="20" cy="17" r="3"/>',
+        teal: '<path d="M12 22c0-20 5-15 8-13 3-2 8-7 8 13z"/><path d="M2 18c8 7 28 7 36 0-1 14-35 14-36 0z"/><path class="trim" d="M12 17h16v3H12z"/>',
+        wrapped: '<path d="m20 17-14-9v18zM20 17l14-9v18z"/><circle class="trim" cx="20" cy="17" r="5"/>'
+      }
+    },
+    pets: {
+      name: 'Pet Rescue',
+      one: 'pet',
+      many: 'pets',
+      wrapped: 'in a carrier',
+      stillWrapped: 'This one is still in its carrier.',
+      crossed: 'Through the pet door! ',
+      solved: letters => (letters.length === 1 ? letters[0] + ' is' : letters.join(' and ') + ' are') + ' safe at home!',
+      badges: {
+        number: '<path d="M4 23a14 15 0 0 1 28 0z"/><circle cx="35" cy="18" r="5"/><path d="M7 23h6v6H7zM23 23h6v6h-6z"/><path class="trim" d="m18 11 5 3v5h-10v-5z"/>' + eyes([36, 17, 1.8]),
+        pink: '<path d="M8 1l8 6h8l8-6v16a12 12 0 0 1-24 0z"/><path class="trim" d="M17.5 20h5L20 23z"/>' + eyes([15, 14], [25, 14]),
+        green: '<path d="M12 4C3 2 2 14 5 22c6 0 7-8 7-18zM28 4c9-2 10 10 7 18-6 0-7-8-7-18z"/><ellipse cx="20" cy="15" rx="10" ry="13"/><ellipse class="trim" cx="20" cy="21" rx="6" ry="4.5"/><circle class="pupil" cx="20" cy="19" r="2"/>' + eyes([16, 11, 2.6], [24, 11, 2.6]),
+        purple: '<ellipse cx="16" cy="15" rx="14" ry="10"/><path d="m27 15 12-10v20z"/><path class="trim" d="M18 6c3 5 3 13 0 18l4-1c3-5 3-11 0-16z"/>' + eyes([9, 13]),
+        orange: '<circle cx="20" cy="14" r="11"/><path d="M12 13 1 7v14zM15 24h3v6h-3zM21 24h3v6h-3z"/><path class="trim" d="m30 10 9 4-9 4z"/>' + eyes([24, 11]),
+        teal: '<ellipse cx="13" cy="8" rx="4.5" ry="8"/><ellipse cx="27" cy="8" rx="4.5" ry="8"/><circle cx="20" cy="19" r="11"/><path class="trim" d="M12 4h2v8h-2zM26 4h2v8h-2zM18 22h4l-2 3z"/>' + eyes([16, 17, 2.6], [24, 17, 2.6]),
+        wrapped: '<path d="M13 8V1h14v7h-3V4h-8v4z"/><path d="M4 7h32v22H4z"/><path class="eye" d="M9 12h22v12H9z"/><path d="M13 12h2v12h-2zM19 12h2v12h-2zM25 12h2v12h-2z"/>'
+      }
+    },
+    aliens: {
+      name: 'Space Aliens',
+      one: 'alien',
+      many: 'aliens',
+      wrapped: 'in a spaceship',
+      stillWrapped: 'This one is still in its spaceship.',
+      crossed: 'Through the wormhole! ',
+      solved: () => 'Blast off!',
+      badges: {
+        number: '<path d="M8 8h24v20H8zM3 13h4v9H3zM33 13h4v9h-4zM19 2h2v6h-2z"/><circle class="trim" cx="20" cy="3" r="3"/><path class="trim" d="M13 21h14v3H13z"/>' + eyes([15, 15], [25, 15]),
+        pink: '<circle cx="20" cy="18" r="12"/><path d="M19 2h2v6h-2z"/><circle class="trim" cx="20" cy="3" r="3"/>' + eyes([20, 17, 6]),
+        green: '<ellipse cx="20" cy="18" rx="17" ry="11"/><path d="m8 2 6 9-4 2zM32 2l-6 9 4 2z"/>' + eyes([10, 17], [20, 15], [30, 17]),
+        purple: '<path d="m20 0 5 6 8-3-1 9 8 4-7 5 1 8-14-2-14 2 1-8-7-5 8-4-1-9 8 3z"/><path class="trim" d="M15 21h10v2H15z"/>' + eyes([15, 14], [25, 14]),
+        orange: '<path d="M7 30c0-13 5-17 13-17s13 4 13 17zM11 8h4l4 9h-4zM25 8h4l-4 9h-4z"/><circle cx="12" cy="7" r="6.5"/><circle cx="28" cy="7" r="6.5"/><path class="trim" d="M14 21h12a6 5 0 0 1-12 0z"/>' + eyes([12, 7, 4.4], [28, 7, 4.4]),
+        teal: '<path d="M7 15a13 14 0 0 1 26 0v14l-5-5-4 5-4-5-4 5-4-5-5 5z"/>' + eyes([15, 13], [25, 13]),
+        wrapped: '<path class="trim" d="M10 14a10 11 0 0 1 20 0z"/><path d="M1 19c0-8 38-8 38 0s-38 8-38 0z"/><path d="m9 24-3 5h3l3-4zM31 24l3 5h-3l-3-4z"/><circle class="eye" cx="10" cy="19" r="2"/><circle class="eye" cx="20" cy="20" r="2"/><circle class="eye" cx="30" cy="19" r="2"/>'
+      }
+    }
   }
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
@@ -111,19 +176,21 @@
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
-    'Two equations? Get a letter alone in one and tap Copy It. Then tap Swap In on the other.',
-    'Stuck? Tap Hint. Matching tiles wear matching hats until you make a move.'
+    'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
+    'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
+    'Tap Theme to pick party hats, pets or aliens.'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
 
-  let hatByKind = {}
-  let party = false // hats, colors and hints only show while this is on
+  let theme = THEMES.party
+  let badgeByKind = {}
+  let party = false // badges, colors and hints only show while this is on
   let celebrated = false
   let bubbleTimer
   let dragLimit
   let ghostGrip
-  let copied = '' // stands in for the clipboard where the browser won't let us read it
+  let picked // the equation Swap In takes from
 
   // ---------- understanding terms ----------
 
@@ -195,6 +262,8 @@
       : { 0: readTerms(parts[0]) }
   }
 
+  const lettersIn = eq => [...new Set(eq.mathJsExpr.filter((n, path) => n.isSymbolNode && path !== 'fn').map(n => n.name))]
+
   // Bare: (x) still has to be unwrapped
   function hasLetterAlone (eq) {
     const [left, , right] = guis.splitComparison(eq.mathJsExpr)
@@ -213,6 +282,58 @@
       return mine.every(a => theirs.some(b => near(a, b))) && theirs.every(b => mine.some(a => near(a, b)))
     } catch (e) {
       return undefined
+    }
+  }
+
+  const isNear = (a, b) => math.abs(math.subtract(a, b)) < 1e-6 * Math.max(1, math.abs(a))
+
+  // How far apart an equation's two sides are when its letters have these values
+  function gap (eq, values) {
+    const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+    const [a, b] = [left.evaluate(values), right.evaluate(values)]
+    return isNear(a, b) ? 0 : math.subtract(a, b)
+  }
+
+  /*
+   * The bundle can't compare every answer that has a ±, so this puts both of its values
+   * back into the original problem. Returns undefined for any other answer.
+   */
+  function worksInOriginal (problem) {
+    const rules = problem.currentProblemsState.map(asRule)
+    if (rules.includes(null) || !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
+    try {
+      return ['', '-'].every(sign => {
+        const values = {}
+        for (const { letter, value } of rules) values[letter] = math.evaluate(value.replace(/addSubtract\(/g, sign + '('))
+        return problem.originalProblems.every(eq => gap(eq, values) === 0)
+      })
+    } catch (e) { // another letter is left over
+      return false
+    }
+  }
+
+  /*
+   * 'never' for an equation like 3 = 4 and 'always' for one like 0 = 0, where the
+   * letters are all gone and no single answer exists. Otherwise null. The original
+   * problem has to agree, since multiplying both sides by 0 also gives 0 = 0.
+   */
+  function deadEnd (problem, eq) {
+    try {
+      const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+      const same = left.toString() === right.toString()
+      if (!same && eq.mathJsExpr.filter(n => n.isSymbolNode).length > 0) return null
+      if (!isFinished(eq)) return null
+      const end = same || gap(eq, {}) === 0 ? 'always' : 'never'
+      if (problem.originalProblems.length > 1) return problem.hasSolution() ? null : end
+      const gaps = [1.37, 2.91, -4.53].map(seed => {
+        const values = {}
+        problem.getVariables().forEach((letter, i) => { values[letter] = seed + i * 1.19 })
+        return gap(problem.originalProblems[0], values)
+      })
+      const agrees = end === 'always' ? gaps.every(g => g === 0) : gaps.every(g => g !== 0 && isNear(g, gaps[0]))
+      return agrees ? end : null
+    } catch (e) {
+      return null
     }
   }
 
@@ -678,30 +799,30 @@
     return pretty((term.op === '-' ? '-' : '') + term.text).replace(/^−−/, '')
   }
 
-  // ---------- hats ----------
+  // ---------- badges ----------
 
-  function hatFor (kind) {
-    if (!hatByKind[kind]) {
-      const taken = Object.values(hatByKind)
+  function badgeFor (kind) {
+    if (!badgeByKind[kind]) {
+      const taken = Object.values(badgeByKind)
       let order
-      if (kind === NUMBER) order = ['top']
-      else if (kind === GROUP) order = ['bow']
-      else if (/\^/.test(kind)) order = ['crown', 'star', 'cowboy', 'beanie', 'cone']
-      else if (/\*/.test(kind)) order = ['star', 'cowboy', 'crown', 'beanie', 'cone']
-      else order = ['cone', 'beanie', 'cowboy', 'star', 'crown']
-      hatByKind[kind] = order.find(h => !taken.includes(h)) || order[0]
+      if (kind === NUMBER) order = ['number']
+      else if (kind === GROUP) order = ['wrapped']
+      else if (/\^/.test(kind)) order = ['purple', 'orange', 'teal', 'green', 'pink']
+      else if (/\*/.test(kind)) order = ['orange', 'teal', 'purple', 'green', 'pink']
+      else order = ['pink', 'green', 'teal', 'orange', 'purple']
+      badgeByKind[kind] = order.find(b => !taken.includes(b)) || order[0]
     }
-    return hatByKind[kind]
+    return badgeByKind[kind]
   }
 
-  function hatHtml (hat) {
-    return '<span class="hat" aria-hidden="true" style="--kind:' + HATS[hat].color + '">' +
-      '<svg viewBox="0 0 40 30">' + HATS[hat].svg + '</svg></span>'
+  function badgeHtml (badge, from = theme) {
+    return '<span class="hat" aria-hidden="true" style="--kind:' + BADGE_COLORS[badge] + '">' +
+      '<svg viewBox="0 0 40 30">' + from.badges[badge] + '</svg></span>'
   }
 
   function kindName (kind) {
     if (kind === NUMBER) return 'numbers'
-    if (kind === GROUP) return 'wrapped up'
+    if (kind === GROUP) return theme.wrapped
     return pretty(kind)
   }
 
@@ -728,12 +849,12 @@
         const tiles = sideTiles(eqIdx, side)
         if (!terms || tiles.length !== terms.length) continue
         terms.forEach((term, i) => {
-          const hat = hatFor(term.kind)
+          const badge = badgeFor(term.kind)
           if (!kindsOnBoard.includes(term.kind)) kindsOnBoard.push(term.kind)
           const tile = tiles.eq(i)
           tile.children('.hat').remove()
-          tile.prepend(hatHtml(hat))
-            .css('--kind', HATS[hat].color)
+          tile.prepend(badgeHtml(badge))
+            .css('--kind', BADGE_COLORS[badge])
             .toggleClass('frosty', term.signed ? math.smaller(term.signed, 0) : term.op === '-')
             .toggleClass('can-match', hasMatch(terms, i, readyToCombine))
             .toggleClass('match-later', hasMatch(terms, i, canCombine))
@@ -782,7 +903,7 @@
   }
 
   function drawLegend (kinds) {
-    const items = kinds.map(k => '<li>' + hatHtml(hatFor(k)) + '<span></span></li>').join('')
+    const items = kinds.map(k => '<li>' + badgeHtml(badgeFor(k)) + '<span></span></li>').join('')
     const legend = $('#kids-legend').html(items)
     legend.find('li > span:last-child').each((i, el) => { el.textContent = kindName(kinds[i]) })
     if ($('.frosty').length > 0) {
@@ -810,7 +931,7 @@
     })
   }
 
-  // ---------- party hat mode ----------
+  // ---------- hint mode ----------
 
   function setParty (on) {
     party = on
@@ -821,6 +942,21 @@
     else if (!celebrated) hideBubble()
   }
 
+  // Marks each equation whose letters are all gone. Gives what to say about it, if any.
+  function showDeadEnds () {
+    let message
+    probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
+      const end = deadEnd(probWorkArea.problem, eq)
+      $('#problem-expression-' + i).toggleClass('never', end === 'never').toggleClass('always', end === 'always')
+      if (end === null || (message && end !== 'never')) return
+      const text = spacedText(eq.toString())
+      message = end === 'never'
+        ? text + ' can’t be true, so this problem has no answer. You didn’t do anything wrong!'
+        : text + ' is always true, so lots of answers work. You didn’t do anything wrong!'
+    })
+    return message
+  }
+
   const isSolved = () => $('.success-block-message').length > 0
 
   // Only about what the child can see: a phone hides the other equations of a system
@@ -828,24 +964,29 @@
     const shown = $('.problem-display-table > tbody > tr:not(.tab-hidden)')
     const eqs = probWorkArea.problem.currentProblemsState
     const rest = eqs.filter((eq, i) => shown.find('#problem-expression-' + i).length > 0)
-    if (isSolved()) {
+    const ends = showDeadEnds()
+    if (!isSolved() && ends) {
+      say(ends)
+    } else if (isSolved()) {
       say('Solved! Nothing left to do. Tap New Problem for another one!')
+    } else if (eqs.length === 1 && lettersIn(eqs[0]).length > 1 && hasLetterAlone(eqs[0]) && isFinished(eqs[0])) {
+      say('Nothing left to simplify! But one equation isn’t enough to find ' + lettersIn(eqs[0]).join(' and ') + '.')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
       say('Nothing left to simplify here! Work on the other equation now.')
     } else if (shown.find('.can-match.is-zero').length > 0) {
       say('Zero goes with anything! Drag the 0 onto any tile on its side.')
     } else if (shown.find('.can-match').length > 0) {
-      say('Glowing tiles with the same hat can combine. Drag one onto the other!')
+      say('Glowing tiles with the same ' + theme.one + ' can combine. Drag one onto the other!')
     } else if (shown.find('.match-later').length > 0) {
-      say('Some hats match, but simplify each tile first. Try a glowing button!')
+      say('Some ' + theme.many + ' match, but simplify each tile first. Try a glowing button!')
     } else if (shown.find('.would-help').length > 0) {
-      say('No matching hats on the same side. Try a glowing button, or move a tile across.')
+      say('No matching ' + theme.many + ' on the same side. Try a glowing button, or move a tile across.')
     } else {
-      say('No matching hats on the same side. Try moving a tile across the =.')
+      say('No matching ' + theme.many + ' on the same side. Try moving a tile across the =.')
     }
   }
 
-  // With party hats on, light up the buttons that would change something right now
+  // While Hint is on, light up the buttons that would change something right now
   function updateHints () {
     $('.would-help').removeClass('would-help')
     if (!party || isSolved()) return
@@ -869,8 +1010,8 @@
       }
       if (probWorkArea.problem.currentProblemsState.length < 2) return
       const buttons = $('#problem-buttons-' + eqIdx + ' .action-button')
-      buttons.filter('[title="Copy Equation"]').toggleClass('would-help', asRule(eq) !== null)
-      buttons.filter('[title="Substitute"]').toggleClass('would-help', whyNoSwap(eq, copied) === null)
+      buttons.filter('[title="Mark to Substitute"]').toggleClass('would-help', eq !== picked && asRule(eq) !== null)
+      buttons.filter('[title="Substitute"]').toggleClass('would-help', whyNoSwap(eq) === null)
     })
   }
 
@@ -900,16 +1041,17 @@
   }
 
   function celebrate () {
-    say('Solved! You found it!')
-    const hats = Object.keys(HATS)
+    say('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    const badges = Object.keys(BADGE_COLORS)
     const shower = $('<div class="hat-party" aria-hidden="true"></div>')
     for (let i = 0; i < 28; i++) {
-      shower.append($(hatHtml(hats[i % hats.length])).css({
+      shower.append($(badgeHtml(badges[i % badges.length])).css({
         left: Math.random() * 96 + '%',
         animationDelay: Math.random() * 0.9 + 's',
         '--spin': (Math.random() * 720 - 360) + 'deg'
       }))
     }
+    if (theme === THEMES.aliens) shower.append('<div class="rocket"></div>')
     $('body').append(shower)
     setTimeout(() => shower.remove(), 4000)
   }
@@ -989,9 +1131,9 @@
             say('Drag a tile onto me!')
           }
         } else if (action.buttonText === 'Substitute') {
-          action.callback = () => readClipboard().then(text => swapIn(eq, text, $('#' + action.id)))
-        } else if (action.buttonText === 'Copy Equation') {
-          action.callback = () => copyEquation(eq, $('#' + action.id))
+          action.callback = () => swapIn(eq, $('#' + action.id))
+        } else if (action.buttonText === 'Mark to Substitute') {
+          action.callback = () => pick(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
           action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
         }
@@ -999,7 +1141,7 @@
     }
   }
 
-  // ---------- copy an equation, then swap it into another ----------
+  // ---------- pick an equation, then swap it into another ----------
 
   // The buttons are built from getActions, so this has to be in place before the
   // bundle draws its first problem
@@ -1009,101 +1151,87 @@
     if (isNew) {
       const GuiAction = actions[0].constructor
       const at = actions.findIndex(action => action.buttonText === 'Substitute')
-      actions.splice(at, 0, new GuiAction('content_copy', '', 'Copy Equation', () => {}))
+      actions.splice(at, 0, new GuiAction('star', '', 'Mark to Substitute', () => {}))
     }
     return actions
   })
 
   const mentions = (node, letter) => node.filter(n => n.isSymbolNode && n.name === letter).length > 0
 
-  // 'x = 3 - y' when one side is just a letter that the other side doesn't use, else null
+  // x and 3 - y for x = 3 - y: one side is just a letter that the other side doesn't use.
+  // Anything else gives null.
   function asRule (eq) {
     const [left, comparator, right] = guis.splitComparison(eq.mathJsExpr)
     if (right === undefined || comparator !== '==') return null
     for (const [side, other] of [[left, right], [right, left]]) {
       const letter = withoutParens(side)
-      if (letter.isSymbolNode && !mentions(other, letter.name)) return letter.name + ' = ' + withoutParens(other)
+      if (letter.isSymbolNode && !mentions(other, letter.name)) {
+        return { letter: letter.name, value: withoutParens(other).toString() }
+      }
     }
     return null
   }
 
-  // Reads 'x = 3 - y' back in. Anything else someone may have copied gives null.
-  function readRule (text) {
-    const match = /^\s*([a-z])\s*==?([^=<>]{1,200})$/i.exec(text)
-    if (!match) return null
-    try {
-      const value = math.parse(match[2].trim().replace(/−/g, '-').replace(/·/g, '*'))
-      const functions = ['sqrt', 'addSubtract'] // the ones Solve Squares writes
-      const isAlgebra = node => node.isConstantNode
-        ? !isNaN(node.value)
-        : node.isSymbolNode
-          ? node.name.length === 1 || functions.includes(node.name)
-          : node.isFunctionNode ? functions.includes(node.fn.name) : node.isOperatorNode || node.isParenthesisNode
-      if (value.filter(node => !isAlgebra(node)).length > 0 || mentions(value, match[1])) return null
-      return { letter: match[1], value: value.toString() }
-    } catch (e) {
-      return null
-    }
+  // The picked equation as it is now, or null once it can't be swapped in
+  function pickedRule () {
+    return probWorkArea.problem.currentProblemsState.includes(picked) ? asRule(picked) : null
   }
 
-  function copyEquation (eq, button) {
-    const text = asRule(eq)
-    if (!text) {
+  // Pick It and Swap In can sit a scroll away from the message line on a phone
+  function sayInView (text) {
+    say(text)
+    $('#kids-bubble')[0].scrollIntoView({ block: 'nearest' })
+  }
+
+  function pick (eq, button) {
+    const rule = asRule(eq)
+    if (!rule) {
       animateTile(button, 'nope')
-      say('Get a letter all by itself first, like x = 3 − y. Then you can copy it.')
+      sayInView('Get a letter all by itself first, like x = 3 − y. Then you can pick it.')
       return
     }
-    writeClipboard(text)
+    picked = picked === eq ? undefined : eq // a second tap takes it back
+    showPicked()
     updateHints()
-    say('Copied ' + spacedText(text) + '. Now tap Swap In on another equation!')
+    sayInView(picked
+      ? 'Picked ' + rule.letter + ' = ' + pretty(rule.value) + '. Now tap Swap In on another equation!'
+      : 'Okay, not picked anymore.')
   }
 
-  // Why this text can't be swapped into this equation, or null if it can
-  function whyNoSwap (eq, text) {
-    const rule = readRule(text)
-    if (!rule) return 'Nothing to swap in yet. Get a letter by itself, then tap Copy It.'
+  function showPicked () {
+    const rule = pickedRule()
+    const eqs = probWorkArea.problem.currentProblemsState
+    $('body').toggleClass('one-equation', eqs.length < 2) // nothing to swap with
+    eqs.forEach((eq, i) => {
+      const on = rule !== null && eq === picked
+      $('#problem-expression-' + i).toggleClass('picked', on)
+      $('#kids-tabs').children().eq(i).toggleClass('picked', on)
+      $('#problem-buttons-' + i + ' [title="Mark to Substitute"]').attr('aria-pressed', String(on))
+    })
+  }
+
+  // Why the picked equation can't be swapped into this one, or null if it can
+  function whyNoSwap (eq) {
+    const rule = pickedRule()
+    if (!rule) return 'Nothing to swap in yet. Get a letter by itself in one equation, then tap Pick It.'
+    if (eq === picked) return 'That’s the one you picked! Tap Swap In on a different equation.'
     if (!mentions(eq.mathJsExpr, rule.letter)) return 'There’s no ' + rule.letter + ' in this equation to swap.'
-    const own = asRule(eq) && readRule(asRule(eq))
-    if (own && own.letter === rule.letter && own.value === rule.value) return 'That’s this same equation! Swap it into a different one.'
     return null
   }
 
-  function swapIn (eq, text, button) {
-    const problem = whyNoSwap(eq, text)
+  function swapIn (eq, button) {
+    const problem = whyNoSwap(eq)
     if (problem) {
       animateTile(button, 'nope')
-      say(problem)
+      sayInView(problem)
       return
     }
-    const { letter, value } = readRule(text)
+    const { letter, value } = pickedRule()
     eq.userSubstitute(letter + '=' + value)
-    if (!celebrated) say('Swapped ' + letter + ' for ' + pretty(value))
+    if (!celebrated) sayInView('Swapped ' + letter + ' for ' + pretty(value))
   }
 
   const spacedText = text => pretty(text).replace(/==?/, ' = ')
-
-  function writeClipboard (text) {
-    copied = text
-    const oldWay = () => {
-      const box = $('<textarea readonly></textarea>').val(text).css({ position: 'fixed', top: 0, opacity: 0 }).appendTo('body')
-      box[0].select()
-      document.execCommand('copy')
-      box.remove()
-    }
-    try {
-      navigator.clipboard.writeText(text).catch(oldWay)
-    } catch (e) { // not offered on this page
-      oldWay()
-    }
-  }
-
-  function readClipboard () {
-    try {
-      return navigator.clipboard.readText().catch(() => copied)
-    } catch (e) {
-      return Promise.resolve(copied)
-    }
-  }
 
   // ---------- drag one tile onto another ----------
 
@@ -1226,8 +1354,8 @@
       const rough = [a, b].filter(term => !isSimplified(term)).map(term => pretty(term.text))
       return 'Not yet! Simplify ' + rough.join(' and ') + ' first, then combine.'
     }
-    if (a.kind === GROUP || b.kind === GROUP) return 'This one is still wrapped up. Unwrap it before combining.'
-    if (party) return 'Different hats can’t combine. Look for two that match.'
+    if (a.kind === GROUP || b.kind === GROUP) return theme.stillWrapped + ' Unwrap it before combining.'
+    if (party) return 'Different ' + theme.many + ' can’t combine. Look for two that match.'
     return 'Those are different kinds, so they can’t combine. Tap Hint for help!'
   }
 
@@ -1244,7 +1372,7 @@
 
     const [first, second] = [Math.min(from.i, to), Math.max(from.i, to)]
     const { side: newSide, result, landed } = combineTerms(terms, from.i, to)
-    const color = party ? HATS[hatFor(terms[to].kind)].color : '#6f86a3'
+    const color = party ? BADGE_COLORS[badgeFor(terms[to].kind)] : '#6f86a3'
     changeSide(eq, side, newSide)
 
     if (landed >= 0) animateTile(sideTiles(eqIdx, side).eq(landed), 'pop')
@@ -1282,7 +1410,7 @@
       $(this.filterText).scrollLeft(scrolled) // redrawing would jump back to the left end
     })
 
-    // One look per move: the hats come off once the equation actually changes
+    // One look per move: the badges come off once the equation actually changes
     wrap(expression.Expression.prototype, 'onModify', original => function () {
       const changed = this.toString() !== this.kidsLastDrawn
       original.apply(this, arguments)
@@ -1294,8 +1422,8 @@
       original.apply(this, arguments)
       if (celebrated) return
       say({
-        '+': 'Took away ' + thing + ' from both sides',
-        '-': 'Added ' + thing + ' to both sides',
+        '+': theme.crossed + 'Took away ' + thing + ' from both sides',
+        '-': theme.crossed + 'Added ' + thing + ' to both sides',
         '*': 'Divided both sides by ' + thing,
         '/': 'Multiplied both sides by ' + thing
       }[op])
@@ -1306,24 +1434,38 @@
     // on its own, with nothing left to combine
     wrap(problemProto, 'isProblemSolved', original => function () {
       const eqs = this.currentProblemsState
-      if (!this.problemsSolved || !eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
+      if (!eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
+      if (eqs.some(eq => lettersIn(eq).length > 1)) return false // x = 3 - y isn't an answer
+      if (worksInOriginal(this)) return true
+      if (!this.problemsSolved) return false // the bundle found no answers to compare
       const matches = eqs.length === 1 ? matchesAnswers(eqs[0], this.problemsSolved) : undefined
       return matches === undefined ? original.apply(this, arguments) : matches
+    })
+    // With no answers to list, the bundle leaves this unset and then every move fails
+    wrap(problemProto, 'modified', original => function () {
+      this.problemsSolved = this.problemsSolved || []
+      original.apply(this, arguments)
     })
     wrap(problemProto, 'updateSolvedSpan', original => function () {
       original.apply(this, arguments)
       const solved = isSolved()
       $('[id^="problem-expression-"]').toggleClass('solved', solved)
+      const ends = showDeadEnds()
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
+      } else if (!solved && ends) {
+        celebrated = true // keeps the move's own message from replacing this one
+        say(ends)
       } else if (!solved) {
+        if (celebrated) hideBubble() // undone, so the ending's message no longer fits
         celebrated = false
       }
     })
     wrap(problemProto, 'draw', original => function () {
-      hatByKind = {}
+      badgeByKind = {}
       celebrated = false
+      $('.hat-party').remove() // still falling for the last problem
       hideBubble()
       original.apply(this, arguments)
       afterDraw()
@@ -1389,16 +1531,51 @@
     $('#kids-labels').attr('aria-expanded', String(on)).text(on ? 'Shrink Buttons' : 'Show Button Names')
   }
 
+  // An unknown or missing name gives the party hats
+  function setTheme (key) {
+    if (!Object.keys(THEMES).includes(key)) key = 'party'
+    theme = THEMES[key]
+    $('body').attr('data-look', key)
+    $('#kids-party .theme-icon').html(badgeHtml('pink'))
+  }
+
+  function openThemes () {
+    const choices = $('<div class="kids-themes" role="group" aria-label="Theme"></div>')
+    const showChosen = () => choices.children().each(function () {
+      $(this).attr('aria-pressed', String(THEMES[this.dataset.key] === theme))
+    })
+    for (const key in THEMES) {
+      $('<button type="button"><span></span><b></b></button>').attr('data-key', key).appendTo(choices)
+        .on('click', () => {
+          setTheme(key)
+          remember('ALGEBRA_THEME', key)
+          decorate()
+          showChosen()
+          if (party) sayHint()
+          else if (!celebrated) hideBubble() // it may be in the old theme's words
+        })
+        .find('b').text(THEMES[key].name)
+        .prev().html(['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join(''))
+    }
+    showChosen()
+    const dialog = openDialog('Pick a theme').addClass('theme-dialog').attr('aria-label', 'Pick a theme')
+    dialog.children('p').after(choices)
+    choices.children('[aria-pressed="true"]').trigger('focus')
+  }
+
   function buildToolbar () {
     $('#problem-working-area').before(
       '<div id="kids-bar">' +
         '<button type="button" id="kids-party" aria-pressed="false">' +
-          hatHtml('cone') + 'Hint</button>' +
+          '<span class="theme-icon"></span>Hint</button>' +
         '<button type="button" id="kids-labels"></button>' +
-        '<ul id="kids-legend" aria-label="Which hat is which"></ul>' +
+        '<button type="button" id="kids-theme" aria-label="Theme"><span aria-hidden="true">🎨</span><b>Theme</b></button>' +
+        '<ul id="kids-legend" aria-label="What each picture means"></ul>' +
       '</div>' +
       '<div id="kids-bubble" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))
+    $('#kids-theme').on('click', openThemes)
+    setTheme(remember('ALGEBRA_THEME'))
     $('#kids-labels').on('click', () => {
       const on = $('body').hasClass('icons-only')
       setLabels(on)
@@ -1455,6 +1632,7 @@
       const text = spacedText(eq.toString())
       $('#kids-tabs').children().eq(i).attr('title', text).find('span').text(text)
     })
+    showPicked()
   }
 
   // ---------- the new problem form ----------
