@@ -178,7 +178,7 @@
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
     'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
-    'Tap Theme to pick party hats, pets or aliens.'
+    'In Settings you can pick party hats, pets or aliens, or keep Hint on all the time.'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
@@ -186,6 +186,7 @@
   let theme = THEMES.party
   let badgeByKind = {}
   let party = false // badges, colors and hints only show while this is on
+  let keepHints = false // a setting: Hint stays on after a move
   let celebrated = false
   let bubbleTimer
   let dragLimit
@@ -1150,8 +1151,9 @@
     const actions = original.apply(this, arguments)
     if (isNew) {
       const GuiAction = actions[0].constructor
-      const at = actions.findIndex(action => action.buttonText === 'Substitute')
-      actions.splice(at, 0, new GuiAction('star', '', 'Mark to Substitute', () => {}))
+      // last, so hiding the pair for a single equation leaves no hole
+      const [swap] = actions.splice(actions.findIndex(action => action.buttonText === 'Substitute'), 1)
+      actions.push(new GuiAction('star', '', 'Mark to Substitute', () => {}), swap)
     }
     return actions
   })
@@ -1410,11 +1412,14 @@
       $(this.filterText).scrollLeft(scrolled) // redrawing would jump back to the left end
     })
 
-    // One look per move: the badges come off once the equation actually changes
+    // One look per move, unless the setting says otherwise: the badges come off once
+    // the equation actually changes
     wrap(expression.Expression.prototype, 'onModify', original => function () {
       const changed = this.toString() !== this.kidsLastDrawn
       original.apply(this, arguments)
-      if (party && changed) setParty(false)
+      if (!party || !changed) return
+      if (!keepHints) setParty(false)
+      else if (!celebrated) hideBubble() // the hint was about the equation before this move
     })
 
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
@@ -1539,7 +1544,7 @@
     $('#kids-party .theme-icon').html(badgeHtml('pink'))
   }
 
-  function openThemes () {
+  function openSettings () {
     const choices = $('<div class="kids-themes" role="group" aria-label="Theme"></div>')
     const showChosen = () => choices.children().each(function () {
       $(this).attr('aria-pressed', String(THEMES[this.dataset.key] === theme))
@@ -1558,8 +1563,14 @@
         .prev().html(['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join(''))
     }
     showChosen()
-    const dialog = openDialog('Pick a theme').addClass('theme-dialog').attr('aria-label', 'Pick a theme')
-    dialog.children('p').after(choices)
+    const keep = $('<label class="kids-switch"><input type="checkbox" role="switch"><span>Keep Hint on after every move</span></label>')
+    keep.find('input').prop('checked', keepHints).on('change', function () {
+      keepHints = this.checked
+      remember('ALGEBRA_KEEP_HINTS', keepHints ? 'on' : 'off')
+      setParty(keepHints)
+    })
+    const dialog = openDialog('Pick a theme').addClass('settings-dialog').attr('aria-label', 'Settings')
+    dialog.children('p').after(choices, keep)
     choices.children('[aria-pressed="true"]').trigger('focus')
   }
 
@@ -1569,12 +1580,12 @@
         '<button type="button" id="kids-party" aria-pressed="false">' +
           '<span class="theme-icon"></span>Hint</button>' +
         '<button type="button" id="kids-labels"></button>' +
-        '<button type="button" id="kids-theme" aria-label="Theme"><span aria-hidden="true">🎨</span><b>Theme</b></button>' +
+        '<button type="button" id="kids-settings" aria-label="Settings"><span aria-hidden="true">⚙️</span><b>Settings</b></button>' +
         '<ul id="kids-legend" aria-label="What each picture means"></ul>' +
       '</div>' +
       '<div id="kids-bubble" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))
-    $('#kids-theme').on('click', openThemes)
+    $('#kids-settings').on('click', openSettings)
     setTheme(remember('ALGEBRA_THEME'))
     $('#kids-labels').on('click', () => {
       const on = $('body').hasClass('icons-only')
@@ -1693,5 +1704,7 @@
     install()
     probWorkArea.resetDraggables() // pick up the wrapped drag handler
     afterDraw()
+    keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
+    if (keepHints) setParty(true)
   })
 })()
