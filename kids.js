@@ -239,9 +239,10 @@
     if (free.length === 0 && !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
     const settled = new Set(solved).size === solved.length &&
       rules.every(rule => !solved.some(letter => mentions(math.parse(rule.value), letter)))
-    // y = 2x + 3 just as it was given isn't an answer yet
-    const moved = problem.currentProblemsState.some((eq, i) => eq.toString() !== problem.originalProblems[i].toString())
-    if (!settled || !moved) return false
+    // y = 2x + 3 already had its y alone, so shuffling it around never solves it
+    const given = problem.originalProblems.flatMap(eq => guis.splitComparison(eq.mathJsExpr))
+      .filter(side => side.isNode && withoutParens(side).isSymbolNode).map(side => withoutParens(side).name)
+    if (!settled || (free.length > 0 && solved.every(letter => given.includes(letter)))) return false
     try {
       return [1.37, 2.91, -4.53].every(seed => ['', '-'].every(sign => {
         const values = {}
