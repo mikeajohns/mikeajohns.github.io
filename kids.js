@@ -219,6 +219,7 @@
       'x + 3*y = 10; x = 2*y', 'y = 4*x; y - x = 9', 'x + y = 12; y = x + 4'
     ]
   }
+  const FIRST_KIND = 'Like Terms' // the page opens with one of these
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
     'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
@@ -1527,6 +1528,13 @@
       afterDraw()
     })
 
+    wrap(Object.getPrototypeOf(probWorkArea), 'setupForNewProblem', original => function (problem) {
+      for (const eq of problem.originalProblems.concat(problem.currentProblemsState)) {
+        eq.setExpr(math.parse(withoutExtraParens(eq)))
+      }
+      original.apply(this, arguments)
+    })
+
     wrap(Object.getPrototypeOf(probWorkArea), 'getDragStartHandler', original => function () {
       const handler = original.apply(this, arguments)
       return function () {
@@ -1697,6 +1705,27 @@
     showPicked()
   }
 
+  // ---------- starting a problem ----------
+
+  /*
+   * Takes out parentheses that change nothing, like those in ((x) / 8) + 1. Around a
+   * whole side they lock all of it into one tile, with nothing inside to pick up.
+   * A sum keeps its parentheses, as in 2 * (x + 3) and x + (x + 1): unwrapping it is a step.
+   */
+  function dropExtraParens (node, parent, place) {
+    if (!node.isParenthesisNode) return node.map((child, path, self) => dropExtraParens(child, self, self.args ? self.args.indexOf(child) : 0))
+    const inside = dropExtraParens(withoutParens(node))
+    const op = parent && parent.isOperatorNode ? parent.op : null
+    const extra = op === null || inside.isSymbolNode || inside.isConstantNode || inside.isFunctionNode ||
+      (isProduct(inside) && parent.args.length === 2 && (['+', '-'].includes(op) || (['*', '/'].includes(op) && place === 0)))
+    return extra ? inside : new math.ParenthesisNode(inside)
+  }
+
+  function withoutExtraParens (eq) {
+    const sides = guis.splitComparison(eq.mathJsExpr)
+    return sides.map(side => side.isNode ? dropExtraParens(side).toString() : side).join(' ')
+  }
+
   // ---------- the new problem form ----------
 
   /*
@@ -1766,7 +1795,7 @@
       showChosen.push(addChoices(select, title, values))
       return select
     }
-    const kind = addSelect('kids-library', 'What Kind', Object.keys(LIBRARY))
+    const kind = addSelect('kids-library', 'What Kind', Object.keys(LIBRARY)).val(FIRST_KIND)
     const source = addSelect('kids-source', 'Problems From', ['Library', 'Random', 'My Own'])
     source.on('change', () => probWorkArea.updateNewProblemForm())
 
@@ -1806,8 +1835,10 @@
     buildToolbar()
     setUpForm()
     install()
-    probWorkArea.resetDraggables() // pick up the wrapped drag handler
-    afterDraw()
+    // The bundle has opened with a problem of its own. It never gets played, so it
+    // shouldn't count in Stats.
+    probWorkArea.statisticsLog.results.pop()
+    startFromLibrary(FIRST_KIND)
     keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
     if (keepHints) setParty(true)
   })
