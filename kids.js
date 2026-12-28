@@ -457,6 +457,8 @@
     return node
   }
 
+  const withoutMinus = node => isMinus(node) ? withoutParens(node.args[0]) : node
+
   function termsToText (terms) {
     return terms.map((t, i) => (i === 0 && t.op === '+' ? '' : t.op + ' ') + t.text).join(' ')
   }
@@ -768,12 +770,33 @@
 
   const CRUNCH = { crunchMultiply: 'multiply', crunchDivide: 'divide', crunchAdd: 'add' }
 
-  // No tile has anything left to crunch, tidy or unwrap, and none can combine
+  // (2 + 6 * y) / 2 -> 2 / 2 + 6 * y / 2, or null if this isn't a sum over something
+  function shareDivide (node) {
+    const { minus, top, bottom } = readProduct(node, true)
+    const sum = top.length === 1 && bottom.length > 0 && math.parse(top[0])
+    if (!sum || !isSum(sum)) return null
+    const terms = readTerms(sum).map(({ op, text }) => {
+      const part = readProduct(math.parse(text), true)
+      part.bottom.push(...bottom)
+      return { op, text: productToText(part) }
+    })
+    return minus ? '-(' + termsToText(terms) + ')' : termsToText(terms)
+  }
+
+  // (2 + 6) / 4 still has divides to crunch once shared out: 2 / 4 and 6 / 4. But
+  // (5 + 1) / 2 and (3 + sqrt(5)) / 2 are as simple as they get: some part won't divide.
+  function shouldShareDivide (term) {
+    const shared = shareDivide(withoutParens(math.parse(term.text)))
+    return shared !== null && readTerms(withoutMinus(math.parse(shared)))
+      .every(part => crunchOnce(math.parse(part.text), 'divide') !== null)
+  }
+
+  // No tile has anything left to crunch, tidy, unwrap or share out, and none can combine
   function isFinished (eq) {
     const sides = readSides(eq)
     const steps = Object.keys(CRUNCH).concat('tidyMultiply', 'simplifyParens')
     return !hasMatches(eq) && sides[0].concat(sides[2] || []).every(term =>
-      steps.every(stepName => trySimplifyTerm(term, stepName) === null))
+      steps.every(stepName => trySimplifyTerm(term, stepName) === null) && !shouldShareDivide(term))
   }
 
   // ---------- one step on one tile ----------
@@ -809,6 +832,8 @@
       const expr = new expression.Expression(term.text)
       expr.runSimplify(stepName)
       after = withoutParens(expr.getExpr())
+      const shared = stepName === 'multiplyOut' && after.equals(inside) ? shareDivide(inside) : null
+      if (shared !== null) after = withoutParens(math.parse(shared))
     }
     const plain = node => node.toString().replace(/[\s()]/g, '')
     if (stepName === 'simplifyParens' ? after.equals(inside) : plain(after) === plain(before)) return null
@@ -1351,7 +1376,9 @@
       animateTile(button, 'nope')
       const { parts, at } = readPieces(withoutParens(math.parse(before.text)))
       const part = piece === undefined ? before.text : plainText(parts[at[piece]])
-      say('I can’t change ' + pretty(part) + '. Try another tile or button.')
+      say(stepName === 'crunchDivide' && shareDivide(withoutParens(math.parse(before.text))) !== null
+        ? 'More than one thing is being divided here. Try Share It Out first!'
+        : 'I can’t change ' + pretty(part) + '. Try another tile or button.')
       return
     }
     const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
