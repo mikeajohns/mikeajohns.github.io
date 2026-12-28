@@ -74,16 +74,15 @@ body.kids {
 .kids .kids-choices button[aria-pressed="true"] { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
 .kids #startProblem { min-width: 120px; background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
 .kids #cancelProblem { box-shadow: inset 0 0 0 2px var(--line); }
-.kids #checkManualEntry { display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
-.kids :is(#checkManualEntryCB, .kids-switch input) { -webkit-appearance: none; appearance: none; position: relative; width: 78px; height: 44px; margin: 0; border-radius: 22px; background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); cursor: pointer; transition: background-color .2s; }
-.kids :is(#checkManualEntryCB, .kids-switch input)::before { content: ''; position: absolute; top: 7px; left: 7px; width: 30px; height: 30px; border-radius: 50%; background: var(--slot-line); transition: transform .2s; }
-.kids :is(#checkManualEntryCB, .kids-switch input):checked { background: var(--button); }
-.kids :is(#checkManualEntryCB, .kids-switch input):checked::before { background: #fff; transform: translateX(34px); }
+.kids .kids-switch input { -webkit-appearance: none; appearance: none; position: relative; width: 78px; height: 44px; margin: 0; border-radius: 22px; background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); cursor: pointer; transition: background-color .2s; }
+.kids .kids-switch input::before { content: ''; position: absolute; top: 7px; left: 7px; width: 30px; height: 30px; border-radius: 50%; background: var(--slot-line); transition: transform .2s; }
+.kids .kids-switch input:checked { background: var(--button); }
+.kids .kids-switch input:checked::before { background: #fff; transform: translateX(34px); }
 .kids #manualEntryTextInputs { flex: 1 0 100%; }
 .kids .manual-entry-texts { display: block; box-sizing: border-box; width: min(100%, 520px); min-height: 52px; padding: 8px 16px; font: inherit; font-size: 22px; color: #17264d; background: #fff; border: 3px solid var(--slot-line); border-radius: 14px; }
 .kids .manual-entry-texts + .manual-entry-texts { margin-top: 12px; }
 .kids .manual-entry-texts::placeholder { color: #66748f; }
-.kids :is(#checkManualEntryCB, .kids-switch input):focus-visible, .kids .manual-entry-texts:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; }
+.kids .kids-switch input:focus-visible, .kids .manual-entry-texts:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; }
 
 .kids .action-button {
   display: flex;
@@ -233,8 +232,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids.party .expression-table { background: var(--board); border-radius: 18px; box-shadow: 0 0 12px 10px var(--board); }
 .kids.party [id^="problem-original-state-"], .kids.party .kids-group, .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
 .kids.party button:not(.action-button) { background: var(--button); }
-.kids.party #kids-tabs button[aria-pressed="true"], .kids.party #startProblem, .kids.party .kids-choices button[aria-pressed="true"], .kids.party :is(#checkManualEntryCB, .kids-switch input):checked { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
-.kids.party :is(#checkManualEntryCB, .kids-switch input):checked::before { background: var(--accent-ink); }
+.kids.party #kids-tabs button[aria-pressed="true"], .kids.party #startProblem, .kids.party .kids-choices button[aria-pressed="true"], .kids.party .kids-switch input:checked { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
+.kids.party .kids-switch input:checked::before { background: var(--accent-ink); }
 .kids.party #problemSelectionArea :focus-visible { outline-color: #fff; }
 .kids.party #kids-party { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
 .kids.party .action-button.would-help { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-edge), 0 0 20px #ffd95a; }

@@ -169,6 +169,56 @@
       }
     }
   }
+  // Problems by type, all with whole-number answers. Equations of a system are split by ;
+  const LIBRARY = {
+    'One Step': [
+      'x + 4 = 10', 'x - 3 = 5', '2*x = 12', 'x/3 = 4', 'x + 7 = 15',
+      'x - 8 = 2', '5*x = 35', 'x/2 = 9', '9 + x = 14', '12 = x + 5',
+      '6*x = 42', 'x/5 = 3', 'x - 11 = 9', '24 = 3*x', 'x/4 = 7'
+    ],
+    'Two Steps': [
+      '3*x + 4 = 10', '2*x - 5 = 9', 'x/2 + 3 = 8', '4*x + 1 = 21', '5*x - 10 = 15',
+      'x/3 - 2 = 4', '7 + 2*x = 19', '6*x - 4 = 20', 'x/4 + 5 = 7', '3*x + 8 = 29',
+      '10*x - 30 = 40', 'x/5 - 1 = 3', '25 = 4*x + 5', '8*x + 6 = 22', '9*x - 7 = 20'
+    ],
+    'Like Terms': [
+      '2*x + 3*x = 15', '7*x - 4*x = 12', 'x + 5*x = 24', '4*x + 2*x - 3 = 15', '8*x - x = 21',
+      '3*x + 4 + 2*x = 19', '6*x - 2*x + 1 = 17', '5*x + x - 6 = 18', '9*x - 3*x = 30', 'x + x + x = 27',
+      '2*x + 7 + 3*x = 32', '10*x - 6*x - 8 = 4', '4*x + 5 - x = 20', '3 + 6*x + 2*x = 43', '7*x + 2*x - 5*x = 16'
+    ],
+    'Both Sides': [
+      '5*x = 2*x + 9', '7*x = 4*x + 12', '3*x + 2 = x + 10', '6*x - 5 = 4*x + 3', '8*x = 3*x + 20',
+      '2*x + 11 = 5*x + 2', '9*x - 4 = 5*x + 8', 'x + 15 = 4*x', '4*x + 1 = 2*x + 13', '10*x - 7 = 7*x + 8',
+      '3*x + 20 = 7*x', '5*x - 6 = 2*x + 9', 'x + 9 = 3*x - 5', '6*x + 4 = x + 29', '12*x - 8 = 9*x + 10'
+    ],
+    Parentheses: [
+      '2*(x + 3) = 14', '3*(x - 2) = 12', '4*(x + 1) = 20', '5*(x - 4) = 15', '2*(x + 5) + 1 = 17',
+      '3*(x + 2) - 4 = 11', '6*(x - 1) = 24', '2*(3*x + 1) = 20', '4*(2*x - 3) = 12', '7*(x + 2) = 35',
+      '3*(x + 4) = 2*x + 17', '5*(x - 1) = 3*x + 7', '2*(x + 6) = 4*x', '8*(x - 3) = 2*x', '(x + 7)*2 = 30'
+    ],
+    Fractions: [
+      'x/3 + 2 = 5', 'x/2 - 4 = 1', '(x + 1)/2 = 5', '(x - 3)/4 = 2', '2*x/3 = 8',
+      '3*x/4 = 9', 'x/2 + x/4 = 6', 'x/3 + x/6 = 5', '(x + 5)/3 = 4', 'x/5 + 1 = 4',
+      '5*x/2 = 20', '(2*x + 1)/3 = 5', 'x/2 = x/4 + 3', 'x/3 - x/9 = 2', 'x/2 + 1/2 = 4'
+    ],
+    Negatives: [
+      '4 - x = -3', 'x + 9 = 2', '-2*x = 10', 'x - 5 = -12', '-x + 6 = 10',
+      '3*x + 14 = 2', '8 - 3*x = 20', '-4*x = -28', 'x/2 = -6', '5 - x = 11',
+      '-3*x + 1 = -14', '-x/3 = 4', '7 - 2*x = -9', '-5*x - 4 = 16', '2*x + 3 = 5*x + 18'
+    ],
+    Squares: [
+      'x^2 - 5*x + 6 = 0', 'x^2 - 7*x + 12 = 0', 'x^2 + x - 6 = 0', 'x^2 - 9 = 0', 'x^2 - 16 = 0',
+      'x^2 + 5*x + 6 = 0', 'x^2 - 2*x - 8 = 0', 'x^2 - 6*x + 9 = 0', 'x^2 - 4*x = 0', 'x^2 + 3*x - 10 = 0',
+      'x^2 - 8*x + 15 = 0', '2*x^2 - 8 = 0', 'x^2 + 2*x - 15 = 0', 'x^2 - 25 = 0', 'x^2 - 10*x + 16 = 0'
+    ],
+    'Two Equations': [
+      'x + y = 5; x - y = 1', 'y = 2*x; x + y = 9', 'x = y + 3; x + y = 11',
+      'x + y = 10; x - y = 4', 'y = x + 2; 2*x + y = 14', 'x = 3*y; x + y = 12',
+      'x + 2*y = 8; x - y = 2', '2*x + y = 7; x + y = 5', 'y = x - 1; 3*x + y = 15',
+      'x = 4; x + y = 9', 'y = 3; 2*x + y = 11', 'x - y = 3; 2*x + y = 12',
+      'x + 3*y = 10; x = 2*y', 'y = 4*x; y - x = 9', 'x + y = 12; y = x + 4'
+    ]
+  }
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
     'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
@@ -192,6 +242,7 @@
   let dragLimit
   let ghostGrip
   let picked // the equation Swap In takes from
+  const libraryHad = {} // problems already given, by kind, for when nothing can be saved
 
   // ---------- understanding terms ----------
 
@@ -1670,6 +1721,33 @@
     return showChosen
   }
 
+  // A random problem of this kind, with no repeats until all of them have had a turn
+  function pickFromLibrary (kind) {
+    const all = LIBRARY[kind]
+    let had = {}
+    try {
+      had = JSON.parse(remember('ALGEBRA_LIBRARY_HAD')) || {}
+    } catch (e) { /* not readable: start over */ }
+    if (typeof had !== 'object') had = {}
+    const before = Array.isArray(had[kind]) ? had[kind] : libraryHad[kind] || []
+    const last = before[before.length - 1]
+    let left = all.filter(text => !before.includes(text))
+    const fresh = left.length === 0
+    if (fresh) left = all.filter(text => text !== last)
+    const text = left[Math.floor(Math.random() * left.length)]
+    libraryHad[kind] = had[kind] = fresh ? [text] : before.concat(text)
+    remember('ALGEBRA_LIBRARY_HAD', JSON.stringify(had))
+    return text
+  }
+
+  function startFromLibrary (kind) {
+    const equations = pickFromLibrary(kind).split(';')
+      .map(text => new expression.Expression(text.trim().replace('=', '==')))
+    const Problem = probWorkArea.problem.constructor
+    // Stats counts problems by difficulty, so the kind gets a line of its own there
+    probWorkArea.setupForNewProblem(new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', kind, equations))
+  }
+
   function setUpForm () {
     const options = select => $(select).find('option').map((i, option) => option.text).get()
     const showChosen = []
@@ -1679,11 +1757,37 @@
       showChosen.push(addChoices(select, title, options(select)))
     }
     showChosen.push(addChoices('#numManualEntries', 'Number of entries', [1, 2, 3, 4]))
-    $('#checkManualEntryCB').attr('role', 'switch')
+
+    // Where problems come from. The bundle's own switch only knows the last two.
+    const addSelect = (id, title, values) => {
+      const label = $('<label></label>').attr('id', id).text(title)
+      const select = $('<select></select>').append(values.map(value => $('<option></option>').text(value))).appendTo(label)
+      $('#problemSelectionArea > div').first().prepend(label)
+      showChosen.push(addChoices(select, title, values))
+      return select
+    }
+    const kind = addSelect('kids-library', 'What Kind', Object.keys(LIBRARY))
+    const source = addSelect('kids-source', 'Problems From', ['Library', 'Random', 'My Own'])
+    source.on('change', () => probWorkArea.updateNewProblemForm())
+
+    // capture phase: runs ahead of the bundle's handler, which knows nothing of the library
+    $('#startProblem')[0].addEventListener('click', event => {
+      if (source.val() !== 'Library') return
+      event.stopImmediatePropagation()
+      probWorkArea.enteringData = false
+      probWorkArea.updateNewProblemForm()
+      startFromLibrary(kind.val())
+    }, true)
 
     const original = probWorkArea.updateNewProblemForm
     probWorkArea.updateNewProblemForm = function () {
+      if (this.enteringData) $('#checkManualEntryCB').prop('checked', source.val() === 'My Own')
       original.apply(this, arguments)
+      const fromLibrary = source.val() === 'Library'
+      $('#checkManualEntry').hide() // My Own does its job
+      $('#kids-source').toggle(Boolean(this.enteringData))
+      $('#kids-library').toggle(Boolean(this.enteringData) && fromLibrary)
+      if (fromLibrary) $('#selectType, #selectDifficulty').hide()
       $('#problemSelectionArea').toggleClass('open', Boolean(this.enteringData))
       $('.kids-field').each(function () {
         $(this).toggleClass('off', $(this).children('label')[0].style.display === 'none')
