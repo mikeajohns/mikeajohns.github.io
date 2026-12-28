@@ -1528,13 +1528,6 @@
       afterDraw()
     })
 
-    wrap(Object.getPrototypeOf(probWorkArea), 'setupForNewProblem', original => function (problem) {
-      for (const eq of problem.originalProblems.concat(problem.currentProblemsState)) {
-        eq.setExpr(math.parse(withoutExtraParens(eq)))
-      }
-      original.apply(this, arguments)
-    })
-
     wrap(Object.getPrototypeOf(probWorkArea), 'getDragStartHandler', original => function () {
       const handler = original.apply(this, arguments)
       return function () {
@@ -1705,27 +1698,6 @@
     showPicked()
   }
 
-  // ---------- starting a problem ----------
-
-  /*
-   * Takes out parentheses that change nothing, like those in ((x) / 8) + 1. Around a
-   * whole side they lock all of it into one tile, with nothing inside to pick up.
-   * A sum keeps its parentheses, as in 2 * (x + 3) and x + (x + 1): unwrapping it is a step.
-   */
-  function dropExtraParens (node, parent, place) {
-    if (!node.isParenthesisNode) return node.map((child, path, self) => dropExtraParens(child, self, self.args ? self.args.indexOf(child) : 0))
-    const inside = dropExtraParens(withoutParens(node))
-    const op = parent && parent.isOperatorNode ? parent.op : null
-    const extra = op === null || inside.isSymbolNode || inside.isConstantNode || inside.isFunctionNode ||
-      (isProduct(inside) && parent.args.length === 2 && (['+', '-'].includes(op) || (['*', '/'].includes(op) && place === 0)))
-    return extra ? inside : new math.ParenthesisNode(inside)
-  }
-
-  function withoutExtraParens (eq) {
-    const sides = guis.splitComparison(eq.mathJsExpr)
-    return sides.map(side => side.isNode ? dropExtraParens(side).toString() : side).join(' ')
-  }
-
   // ---------- the new problem form ----------
 
   /*
@@ -1777,6 +1749,21 @@
     probWorkArea.setupForNewProblem(new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', kind, equations))
   }
 
+  /*
+   * The bundle's generator sometimes makes a system with no single answer, and throws
+   * before there is a new problem. Another go nearly always works.
+   */
+  function startRandom () {
+    const before = probWorkArea.problem
+    for (let triesLeft = 20; probWorkArea.problem === before && triesLeft > 0; triesLeft--) {
+      try {
+        $('#startProblem').triggerHandler('click') // the bundle's own handler
+      } catch (error) {
+        if (probWorkArea.problem !== before || triesLeft === 1) throw error
+      }
+    }
+  }
+
   function setUpForm () {
     const options = select => $(select).find('option').map((i, option) => option.text).get()
     const showChosen = []
@@ -1801,8 +1788,9 @@
 
     // capture phase: runs ahead of the bundle's handler, which knows nothing of the library
     $('#startProblem')[0].addEventListener('click', event => {
-      if (source.val() !== 'Library') return
+      if (source.val() === 'My Own') return
       event.stopImmediatePropagation()
+      if (source.val() === 'Random') return startRandom()
       probWorkArea.enteringData = false
       probWorkArea.updateNewProblemForm()
       startFromLibrary(kind.val())
