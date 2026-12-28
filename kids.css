@@ -118,8 +118,12 @@ body.kids {
 #kids-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0; padding: 0; }
 #kids-legend li { display: flex; align-items: center; gap: 6px; }
 .frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
-#kids-bubble { min-height: 30px; width: fit-content; margin: 0 auto 10px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; }
-#kids-bubble.showing { opacity: 1; }
+#kids-bubble { min-height: 30px; width: fit-content; margin: 6px auto 12px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; }
+#kids-bubble:not(.showing) { transition: opacity .2s; }
+/* above the falling hats, so the last move can still be read */
+#kids-bubble.showing { position: relative; z-index: 41; opacity: 1; padding: 0 12px; border-radius: 10px; background: #fff0b8; color: #17264d; box-shadow: 0 0 0 4px #fff0b8, 0 0 0 6px var(--accent-edge); animation: nudge .45s ease-out; }
+@keyframes nudge { 0% { transform: scale(.88); } 55% { transform: scale(1.07); } 100% { transform: none; } }
+#kids-solved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- the board: the bundle lays this out as a table row; stack it instead ---- */
 .kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
@@ -229,7 +233,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids.party [id^="problem-expression-"] { background-size: 97px 83px, 131px 109px, 113px 127px; }
 /* math and messages sit on solid patches: a dot beside them could read as "times" or a decimal point */
 .kids.party .expression-table { background: var(--board); border-radius: 18px; box-shadow: 0 0 12px 10px var(--board); }
-.kids.party [id^="problem-original-state-"], .kids.party .kids-group, .kids.party #kids-bubble.showing { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
+.kids.party [id^="problem-original-state-"], .kids.party .kids-group { background: var(--sky); border-radius: 10px; box-shadow: 0 0 0 6px var(--sky); }
 .kids.party button:not(.action-button) { background: var(--button); }
 .kids.party #kids-tabs button[aria-pressed="true"], .kids.party #startProblem, .kids.party .kids-choices button[aria-pressed="true"], .kids.party .kids-switch input:checked { background: #ffd95a; color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
 .kids.party .kids-switch input:checked::before { background: var(--accent-ink); }
@@ -273,7 +277,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .hat-party { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 .kids .hat-party .hat { position: absolute; top: -50px; width: 52px; height: 39px; animation: fall 2.8s ease-in both; }
 @keyframes fall { to { transform: translateY(110vh) rotate(var(--spin)); } }
-/* "Solved!" sits faintly over the equation; the message line above says it out loud */
+/* "Solved!" sits faintly over the equation; #kids-solved says it to screen readers */
 .kids .success-block-message { display: none; }
 .kids [id^="problem-expression-"]:is(.solved, .never, .always) { position: relative; }
 .kids [id^="problem-expression-"]:is(.solved, .never, .always)::after {
@@ -292,7 +296,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 @keyframes solved { from { opacity: 0; transform: rotate(-6deg) scale(.6); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .kids .pop, .kids .nope, .party .can-match, .kids :is(.solved, .never, .always)::after { animation: none; }
+  #kids-bubble.showing, .kids .pop, .kids .nope, .party .can-match, .kids :is(.solved, .never, .always)::after { animation: none; }
   .party .can-match { box-shadow: 0 0 16px 6px #ffd95a; }
   .hat-party, .puff { display: none; }
 }

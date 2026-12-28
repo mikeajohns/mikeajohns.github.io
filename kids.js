@@ -236,6 +236,7 @@
   let party = false // badges, colors and hints only show while this is on
   let keepHints = false // a setting: Hint stays on after a move
   let celebrated = false
+  let ended = false // no answer, or always true: that message outranks the move's own
   let bubbleTimer
   let dragLimit
   let ghostGrip
@@ -989,7 +990,7 @@
     $('#kids-party').attr('aria-pressed', String(on))
     updateHints()
     if (on) sayHint()
-    else if (!celebrated) hideBubble()
+    else if (!ended) hideBubble()
   }
 
   // Marks each equation whose letters are all gone. Gives what to say about it, if any.
@@ -1018,7 +1019,7 @@
     if (!isSolved() && ends) {
       say(ends)
     } else if (isSolved()) {
-      say('Solved! Nothing left to do. Tap New Problem for another one!')
+      say('Nothing left to do. Tap New Problem for another one!')
     } else if (eqs.length === 1 && lettersIn(eqs[0]).length > 1 && hasLetterAlone(eqs[0]) && isFinished(eqs[0])) {
       say('Nothing left to simplify! But one equation isn’t enough to find ' + lettersIn(eqs[0]).join(' and ') + '.')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
@@ -1069,7 +1070,9 @@
 
   function say (text) {
     clearTimeout(bubbleTimer)
-    $('#kids-bubble').text(text).addClass('showing')
+    const bubble = $('#kids-bubble').removeClass('showing')
+    bubble[0].getBoundingClientRect() // makes the browser start the little pop over again
+    bubble.text(text).addClass('showing')
     bubbleTimer = setTimeout(hideBubble, 6000)
   }
 
@@ -1091,7 +1094,9 @@
   }
 
   function celebrate () {
-    say('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    // for screen readers: everyone else sees it over the equation. The message box keeps
+    // explaining the move.
+    $('#kids-solved').text('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
     const badges = Object.keys(BADGE_COLORS)
     const shower = $('<div class="hat-party" aria-hidden="true"></div>')
     for (let i = 0; i < 28; i++) {
@@ -1279,7 +1284,7 @@
     }
     const { letter, value } = pickedRule()
     eq.userSubstitute(letter + '=' + value)
-    if (!celebrated) sayInView('Swapped ' + letter + ' for ' + pretty(value))
+    if (!ended) sayInView('Swapped ' + letter + ' for ' + pretty(value))
   }
 
   const spacedText = text => pretty(text).replace(/==?/, ' = ')
@@ -1352,7 +1357,7 @@
     const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
     changeSide(eq, from.side, termsToText(newTerms))
     pieces.forEach((piece, n) => animateTile(sideTiles(from.eqIdx, from.side).eq(from.i + n), 'pop'))
-    if (!celebrated) say(pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces)))
+    if (!ended) say(pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces)))
   }
 
   function changeSide (eq, side, newText) {
@@ -1430,7 +1435,7 @@
     else puff(event.pageX, event.pageY, color)
 
     const zero = [terms[from.i], terms[to]].find(isZero)
-    if (celebrated) return
+    if (ended) return
     if (zero) {
       say((zero.op === '-' ? 'Taking away' : 'Adding') + ' 0 changes nothing!')
     } else {
@@ -1468,13 +1473,13 @@
       original.apply(this, arguments)
       if (!party || !changed) return
       if (!keepHints) setParty(false)
-      else if (!celebrated) hideBubble() // the hint was about the equation before this move
+      else if (!ended) hideBubble() // the hint was about the equation before this move
     })
 
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
       const thing = pretty(arg.toString())
       original.apply(this, arguments)
-      if (celebrated) return
+      if (ended) return
       say({
         '+': theme.crossed + 'Took away ' + thing + ' from both sides',
         '-': theme.crossed + 'Added ' + thing + ' to both sides',
@@ -1508,17 +1513,18 @@
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
-      } else if (!solved && ends) {
-        celebrated = true // keeps the move's own message from replacing this one
-        say(ends)
       } else if (!solved) {
-        if (celebrated) hideBubble() // undone, so the ending's message no longer fits
+        if (ends) say(ends)
+        else if (celebrated || ended) hideBubble() // undone, so what it said no longer fits
+        if (celebrated) $('#kids-solved').text('')
+        ended = Boolean(ends)
         celebrated = false
       }
     })
     wrap(problemProto, 'draw', original => function () {
       badgeByKind = {}
-      celebrated = false
+      celebrated = ended = false
+      $('#kids-solved').text('')
       $('.hat-party').remove() // still falling for the last problem
       hideBubble()
       original.apply(this, arguments)
@@ -1605,7 +1611,7 @@
           decorate()
           showChosen()
           if (party) sayHint()
-          else if (!celebrated) hideBubble() // it may be in the old theme's words
+          else if (!ended) hideBubble() // it may be in the old theme's words
         })
         .find('b').text(THEMES[key].name)
         .prev().html(['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join(''))
@@ -1631,7 +1637,7 @@
         '<button type="button" id="kids-settings" aria-label="Settings"><span aria-hidden="true">⚙️</span><b>Settings</b></button>' +
         '<ul id="kids-legend" aria-label="What each picture means"></ul>' +
       '</div>' +
-      '<div id="kids-bubble" role="status"></div>')
+      '<div id="kids-bubble" role="status"></div><div id="kids-solved" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))
     $('#kids-settings').on('click', openSettings)
     setTheme(remember('ALGEBRA_THEME'))
@@ -1673,7 +1679,7 @@
         .on('click', () => {
           showTab(i)
           if (party) sayHint()
-          else if (!celebrated) hideBubble()
+          else if (!ended) hideBubble()
           // tabs at the top leave the most room for the equation and its buttons
           const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
           tabs[0].scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
