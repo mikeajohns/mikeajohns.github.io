@@ -1774,7 +1774,14 @@
       $(id).prepend($('<span></span>').text(title))
       showChosen.push(addChoices(select, title, options(select)))
     }
-    showChosen.push(addChoices('#numManualEntries', 'Number of entries', [1, 2, 3, 4]))
+    $('#numManualEntriesLabel').contents().first().replaceWith('How many equations ')
+    showChosen.push(addChoices($('#numManualEntries').val(1), 'How many equations', [1, 2, 3, 4]))
+
+    // My Own has no type to pick: the number of equations says it. The bundle still reads
+    // the type list, so this keeps what was picked for Random.
+    const type = $('#selectType select')
+    let randomType = type.val()
+    let lastSource
 
     // Where problems come from. The bundle's own switch only knows the last two.
     const addSelect = (id, title, values) => {
@@ -1790,7 +1797,14 @@
 
     // capture phase: runs ahead of the bundle's handler, which knows nothing of the library
     $('#startProblem')[0].addEventListener('click', event => {
-      if (source.val() === 'My Own') return
+      if (source.val() === 'My Own') {
+        const filled = $('.manual-entry-texts').filter((i, box) => box.value.trim())
+        type.val(filled.length > 1 ? 'System of Equations' : 'Equation')
+        if (filled.length > 0) return
+        event.stopImmediatePropagation() // nothing typed yet: a blank board is no use
+        $('.manual-entry-texts').first().trigger('focus')
+        return
+      }
       event.stopImmediatePropagation()
       if (source.val() === 'Random') return startRandom()
       probWorkArea.enteringData = false
@@ -1800,8 +1814,16 @@
 
     const original = probWorkArea.updateNewProblemForm
     probWorkArea.updateNewProblemForm = function () {
-      if (this.enteringData) $('#checkManualEntryCB').prop('checked', source.val() === 'My Own')
+      const myOwn = source.val() === 'My Own'
+      const typed = $('#problemSelectionArea').is('.open') ? $('.manual-entry-texts').map((i, box) => box.value).get() : []
+      if (this.enteringData) {
+        if (lastSource === 'Random') randomType = type.val()
+        lastSource = source.val()
+        $('#checkManualEntryCB').prop('checked', myOwn)
+        type.val(myOwn ? 'System of Equations' : randomType) // the bundle only asks how many for a system
+      }
       original.apply(this, arguments)
+      if (myOwn) $('#selectType').hide()
       const fromLibrary = source.val() === 'Library'
       $('#checkManualEntry').hide() // My Own does its job
       $('#kids-source').toggle(Boolean(this.enteringData))
@@ -1814,6 +1836,7 @@
       showChosen.forEach(show => show())
       $('.manual-entry-texts').each(function (i) {
         $(this).attr({ placeholder: '2*x + 3 = 7', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Equation ' + (i + 1) })
+        if (typed[i]) this.value = typed[i] // the bundle makes new boxes when the number changes
       })
     }
     probWorkArea.updateNewProblemForm()
