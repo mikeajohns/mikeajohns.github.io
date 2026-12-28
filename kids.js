@@ -26,12 +26,9 @@
     })
   }
 
-  // The graph library comes from another site: without it, play on with no graph
-  const hasGraph = typeof window.JXG !== 'undefined'
-  if (!hasGraph) {
-    const nothing = { create: () => nothing }
-    window.JXG = { JSXGraph: { initBoard: () => nothing } }
-  }
+  // No problem graph: the bundle still asks for one, so give it a board that draws nothing
+  const nothing = { create: () => nothing }
+  window.JXG = { JSXGraph: { initBoard: () => nothing } }
 
   // Without this, phones lay the page out at desktop width and shrink everything
   if ($('meta[name="viewport"]').length === 0) {
@@ -1572,7 +1569,6 @@
     replaceActions()
     decorate()
     addTabs()
-    $('body').toggleClass('no-graph', !hasGraph || ![2, 3].includes(probWorkArea.problem.getVariables().length))
   }
 
   function remember (key, value) {
