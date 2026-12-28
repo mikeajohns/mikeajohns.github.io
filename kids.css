@@ -30,8 +30,7 @@ body.kids {
 .kids div:has(> #problem-working-area) > h1 {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
 }
-.kids.no-graph div:has(> #jsxTest) { display: none; }
-.kids #jsxTest { max-width: 100%; background: #fff; border-radius: 16px; }
+.kids div:has(> #jsxTest) { display: none; }
 
 /* ---- buttons ---- */
 .kids button {
