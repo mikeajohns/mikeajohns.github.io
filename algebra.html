@@ -129254,6 +129254,31 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .settings-dialog p { font-size: 22px; font-weight: 600; }
 .kids-dialog .kids-signs { justify-content: center; margin-bottom: 22px; }
 .kids .kids-dialog .kids-signs button { min-width: 96px; font-size: 40px; line-height: 1; }
+/* the quadratic formula */
+.kids .kids-formula { width: min(620px, 94vw); max-width: none; padding: 20px; }
+.kids-formula p { min-height: 4.2em; margin-bottom: 12px; }
+.kids-dialog :is(.formula-tiles, .formula-values) { flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.kids-formula :is(.formula-tiles, .formula) { font-size: 24px; }
+.kids .kids-formula :is(.formula-tiles, .formula) button { min-width: 44px; padding: 6px 10px; background: var(--slot); color: var(--ink); box-shadow: inset 0 0 0 2px var(--slot-line); font-size: inherit; opacity: 1; }
+.kids .kids-formula .formula-tiles .none { margin-left: 8px; font-size: 18px; }
+.kids .kids-formula :is(.formula-tiles, .formula) button:disabled { background: none; box-shadow: inset 0 0 0 2px var(--line); cursor: default; }
+.kids .kids-formula .formula button.filled { background: var(--button); color: var(--button-ink); box-shadow: none; }
+.formula-values span { padding: 4px 14px; border-radius: 12px; }
+.formula-values .now { background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); }
+.kids-dialog .formula { max-width: 100%; overflow-x: auto; white-space: nowrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
+.kids-dialog .fraction { flex-direction: column; align-items: center; gap: 0; }
+.kids-dialog .fraction > div { align-items: center; gap: 6px; padding: 8px 4px; }
+.kids-dialog .fraction > div:last-child { align-self: stretch; justify-content: center; border-top: 3px solid var(--ink); }
+.fraction .root { margin-right: -6px; font-size: 1.5em; }
+.kids-dialog .under { align-items: center; gap: 6px; padding: 6px 4px 0; border-top: 3px solid var(--ink); }
+.kids .kids-formula button.ok:disabled { opacity: .45; cursor: default; }
+@media (max-width: 480px) {
+  .kids-formula .formula-tiles { font-size: 19px; }
+  .kids-formula .formula { font-size: 17px; }
+  .kids .kids-formula :is(.formula-tiles, .formula) button { padding: 6px; }
+  .kids-dialog :is(.formula, .fraction > div, .under) { gap: 4px; }
+}
+
 .kids-dialog .kids-themes { flex-wrap: wrap; margin-bottom: 22px; }
 .kids .kids-dialog .kids-themes button { display: flex; flex: 1 1 150px; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; background: #fff; color: #17264d; box-shadow: inset 0 0 0 3px var(--line); }
 .kids .kids-dialog .kids-themes button[aria-pressed="true"] { box-shadow: inset 0 0 0 5px #f0a800; }
@@ -129588,6 +129613,7 @@ body.kids.party[data-look="aliens"] {
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
     'Letters all gone? Then either nothing works, like 3 = 5, or everything does, like 4 = 4.',
+    'Got an x²? Make one side 0, then tap Solve Squares and fill in the formula.',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
     'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
     'In Settings you can pick party hats, pets or aliens, or keep Hint on all the time.'
@@ -130502,7 +130528,7 @@ body.kids.party[data-look="aliens"] {
           helps = terms.some(term => trySimplifyTerm(term, name))
         } else {
           try {
-            helps = eq.doesSimplifyChange(name) && !(name === 'solveforQuadratic' && isInequality(eq))
+            helps = name === 'solveforQuadratic' ? !readQuadratic(eq).problem : eq.doesSimplifyChange(name)
           } catch (e) { /* the rule doesn't apply to this expression */ }
         }
         if (helps) {
@@ -130649,11 +130675,8 @@ body.kids.party[data-look="aliens"] {
           action.callback = () => swapIn(eq, $('#' + action.id))
         } else if (action.buttonText === 'Mark to Substitute') {
           action.callback = () => pick(eq, $('#' + action.id))
-        } else if (action.buttonText === 'Solve for Quadratic' && isInequality(eq)) {
-          action.callback = () => {
-            animateTile($('#' + action.id), 'nope')
-            say('Solve Squares only works with an =.')
-          }
+        } else if (action.buttonText === 'Solve for Quadratic') {
+          action.callback = () => solveSquares(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
           action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
         }
@@ -130912,6 +130935,143 @@ body.kids.party[data-look="aliens"] {
       say(sum + ' = ' + pretty(result) + (landed < 0 ? '  Poof! They cancel out.' : ''))
     }
   }
+
+  // ---------- the quadratic formula, one tap at a time ----------
+
+  /*
+   * { terms, letter, a, b, c } for a*x^2 + b*x + c = 0 in any order, where each of a, b
+   * and c is { term, value } and term is -1 if it isn't there. Or { problem }: what to
+   * do before the formula fits.
+   */
+  function readQuadratic (eq) {
+    if (isInequality(eq)) return { problem: 'Solve Squares only works with an =.' }
+    const sides = readSides(eq)
+    const letters = lettersIn(eq)
+    const square = letters[0] + '^2'
+    const all = sides[0].concat(sides[2] || [])
+    if (letters.length !== 1 || !sides[2]) return { problem: 'Solve Squares needs an equation with just one letter.' }
+    if (all.some(term => term.kind === GROUP)) return { problem: 'Open up the parentheses first, so every tile is simple.' }
+    if (!all.some(term => term.kind === square)) return { problem: 'Solve Squares needs a tile with ' + pretty(square) + ' in it.' }
+    if (!all.every(isSimplified)) return { problem: 'Simplify each tile first. Then the formula will fit.' }
+    if (hasMatches(eq)) return { problem: 'Combine the matching tiles first. Then the formula will fit.' }
+    const isEmpty = terms => terms.length === 1 && isZero(terms[0])
+    if (!isEmpty(sides[0]) && !isEmpty(sides[2])) return { problem: 'Move everything to one side first, so the other side is 0.' }
+    const terms = isEmpty(sides[2]) ? sides[0] : sides[2]
+    const found = kind => {
+      const term = terms.findIndex(t => t.kind === kind)
+      return { term, value: term < 0 ? '0' : (terms[term].signed.s < 0 ? '-' : '') + coefToText(terms[term].signed, NUMBER) }
+    }
+    const quadratic = { terms, letter: letters[0], a: found(square), b: found(letters[0]), c: found(NUMBER) }
+    const used = [quadratic.a, quadratic.b, quadratic.c].filter(part => part.term >= 0).length
+    return used === terms.length ? quadratic : { problem: 'That power is too big for Solve Squares.' }
+  }
+
+  // The four places in the formula where a, b and c go, as text for math.parse
+  function formulaParts ({ a, b, c }) {
+    const [A, B, C] = [a, b, c].map(part => /^\d+$/.test(part.value) ? part.value : '(' + part.value + ')')
+    return {
+      '-b': b.value === '0' ? '0' : '-' + B,
+      'b^2': B + '^2',
+      '4*a*c': '4*' + A + '*' + C,
+      '2*a': '2*' + A
+    }
+  }
+
+  // Children find a, b and c among the tiles, then put them into each part of the
+  // formula. The equation changes only once every part has been tapped.
+  function solveSquares (eq, button) {
+    const quadratic = readQuadratic(eq)
+    if (quadratic.problem) {
+      animateTile(button, 'nope')
+      sayInView(quadratic.problem)
+      return
+    }
+    const { terms, letter } = quadratic
+    const parts = formulaParts(quadratic)
+    const find = {
+      a: { ask: 'Tap the tile with ' + letter + '². The number in front of it is a.', no: 'Look for the tile with the little ²: ' + letter + '².' },
+      b: { ask: 'Now tap the tile with plain ' + letter + '. The number in front of it is b.', no: 'Look for plain ' + letter + ', with no little ².' },
+      c: { ask: 'Now tap the number all on its own. That’s c.', no: 'Look for a number with no ' + letter + ' at all.' }
+    }
+    const names = Object.keys(find)
+    let step = 0
+
+    const dialog = openDialog('').addClass('kids-formula')
+    const words = dialog.find('p').attr('role', 'status')
+    const tiles = $('<div class="formula-tiles" role="group" aria-label="Your equation"></div>')
+    const values = $('<div class="formula-values"></div>')
+    const label = name => pretty(name).replace('·', '') // 4ac, the way it's always written
+    const partButton = name => '<button type="button" data-part="' + name + '" disabled>' + label(name) + '</button>'
+    const formula = $('<div class="formula" role="group" aria-label="The quadratic formula"><span>' + letter + ' =</span><div class="fraction">' +
+      '<div>' + partButton('-b') + '<span>±</span><span class="root">√</span><div class="under">' +
+      partButton('b^2') + '<span>−</span>' + partButton('4*a*c') + '</div></div>' +
+      '<div>' + partButton('2*a') + '</div></div></div>')
+    const cancel = dialog.find('.ok').text('Never mind').removeClass('ok').addClass('cancel')
+    const done = $('<button type="button" class="ok" disabled>Use it!</button>').insertBefore(cancel)
+
+    const ask = before => words.text((before ? before + ' ' : '') + find[names[step]].ask + (step > 0 ? ' Not there? Tap None.' : ''))
+    const show = () => values.empty().append(names.map((name, i) => $('<span></span>')
+      .toggleClass('now', i === step).text(name + ' = ' + (i < step ? pretty(quadratic[name].value) : '?'))))
+
+    function choose (term, tile) {
+      const name = names[step]
+      const { term: right, value } = quadratic[name]
+      if (term !== right) {
+        animateTile(tile, 'nope')
+        words.text(term < 0 ? 'It’s there! ' + find[name].no : 'Not that one. ' + find[name].no + (step > 0 ? ' Not there? Tap None.' : ''))
+        return
+      }
+      animateTile(tile, 'pop')
+      let why = 'Yes! ' + name + ' = ' + pretty(value) + '.'
+      if (term < 0) why = 'Right, it isn’t there, so ' + name + ' = 0.'
+      else if (name !== 'c' && /^-?1$/.test(value)) why = 'Yes! ' + signedText(terms[term]) + ' means ' + pretty(value) + ' of them, so ' + name + ' = ' + pretty(value) + '.'
+      else if (value[0] === '-') why = 'Yes! The minus comes along, so ' + name + ' = ' + pretty(value) + '.'
+      step++
+      show()
+      if (step < names.length) {
+        ask(why)
+        return
+      }
+      tiles.find('button').prop('disabled', true)
+      formula.find('button').prop('disabled', false)
+      words.text(why + ' Now tap each part of the formula to put your numbers in.')
+    }
+
+    terms.forEach((term, i) => {
+      if (i > 0) tiles.append($('<span></span>').text(pretty(term.op)))
+      $('<button type="button"></button>').text(i > 0 ? pretty(term.text) : signedText(term)).appendTo(tiles)
+        .on('click', event => choose(i, $(event.target)))
+    })
+    $('<button type="button" class="none">None</button>').on('click', event => choose(-1, $(event.target)))
+      .appendTo(tiles.append('<span>= 0</span>'))
+
+    formula.on('click', 'button', event => {
+      const part = $(event.target)
+      const name = part.data('part')
+      const text = pretty(parts[name])
+      part.text(text).addClass('filled').prop('disabled', true)
+      animateTile(part, 'pop')
+      const left = formula.find('button:not(.filled)').length
+      done.prop('disabled', left > 0)
+      words.text(label(name) + ' is ' + text + '. ' + (left > 0
+        ? left + (left === 1 ? ' part' : ' parts') + ' to go!'
+        : 'The formula is ready! Use it, then crunch it down.'))
+      if (left === 0) done.trigger('focus')
+    })
+    done.on('click', () => {
+      dialog[0].close()
+      eq.setExpr(math.parse(letter + ' == (' + parts['-b'] + ' + addSubtract(sqrt(' + parts['b^2'] + ' - ' + parts['4*a*c'] + '))) / (' + parts['2*a'] + ')'))
+      eq.onModify()
+      probWorkArea.resetDraggables()
+      if (!ended) sayInView('You used the quadratic formula! Now crunch it down, one step at a time.')
+    })
+
+    words.after(tiles, values, formula)
+    show()
+    ask()
+  }
+
+  // ---------- which way < and > point ----------
 
   // Multiplying or dividing by a negative turns < and > around. The child works that
   // out here, and the move only happens once they have it right.
