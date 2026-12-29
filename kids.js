@@ -236,6 +236,7 @@
   let party = false // badges, colors and hints only show while this is on
   let keepHints = false // a setting: Hint stays on after a move
   let celebrated = false
+  let ended = false // no answer, or always true: that message outranks the move's own
   let bubbleTimer
   let dragLimit
   let ghostGrip
@@ -455,6 +456,8 @@
     while (node.isParenthesisNode) node = node.content
     return node
   }
+
+  const withoutMinus = node => isMinus(node) ? withoutParens(node.args[0]) : node
 
   function termsToText (terms) {
     return terms.map((t, i) => (i === 0 && t.op === '+' ? '' : t.op + ' ') + t.text).join(' ')
@@ -767,12 +770,33 @@
 
   const CRUNCH = { crunchMultiply: 'multiply', crunchDivide: 'divide', crunchAdd: 'add' }
 
-  // No tile has anything left to crunch, tidy or unwrap, and none can combine
+  // (2 + 6 * y) / 2 -> 2 / 2 + 6 * y / 2, or null if this isn't a sum over something
+  function shareDivide (node) {
+    const { minus, top, bottom } = readProduct(node, true)
+    const sum = top.length === 1 && bottom.length > 0 && math.parse(top[0])
+    if (!sum || !isSum(sum)) return null
+    const terms = readTerms(sum).map(({ op, text }) => {
+      const part = readProduct(math.parse(text), true)
+      part.bottom.push(...bottom)
+      return { op, text: productToText(part) }
+    })
+    return minus ? '-(' + termsToText(terms) + ')' : termsToText(terms)
+  }
+
+  // (2 + 6) / 4 still has divides to crunch once shared out: 2 / 4 and 6 / 4. But
+  // (5 + 1) / 2 and (3 + sqrt(5)) / 2 are as simple as they get: some part won't divide.
+  function shouldShareDivide (term) {
+    const shared = shareDivide(withoutParens(math.parse(term.text)))
+    return shared !== null && readTerms(withoutMinus(math.parse(shared)))
+      .every(part => crunchOnce(math.parse(part.text), 'divide') !== null)
+  }
+
+  // No tile has anything left to crunch, tidy, unwrap or share out, and none can combine
   function isFinished (eq) {
     const sides = readSides(eq)
     const steps = Object.keys(CRUNCH).concat('tidyMultiply', 'simplifyParens')
     return !hasMatches(eq) && sides[0].concat(sides[2] || []).every(term =>
-      steps.every(stepName => trySimplifyTerm(term, stepName) === null))
+      steps.every(stepName => trySimplifyTerm(term, stepName) === null) && !shouldShareDivide(term))
   }
 
   // ---------- one step on one tile ----------
@@ -808,6 +832,8 @@
       const expr = new expression.Expression(term.text)
       expr.runSimplify(stepName)
       after = withoutParens(expr.getExpr())
+      const shared = stepName === 'multiplyOut' && after.equals(inside) ? shareDivide(inside) : null
+      if (shared !== null) after = withoutParens(math.parse(shared))
     }
     const plain = node => node.toString().replace(/[\s()]/g, '')
     if (stepName === 'simplifyParens' ? after.equals(inside) : plain(after) === plain(before)) return null
@@ -989,7 +1015,7 @@
     $('#kids-party').attr('aria-pressed', String(on))
     updateHints()
     if (on) sayHint()
-    else if (!celebrated) hideBubble()
+    else if (!ended) hideBubble()
   }
 
   // Marks each equation whose letters are all gone. Gives what to say about it, if any.
@@ -1018,7 +1044,7 @@
     if (!isSolved() && ends) {
       say(ends)
     } else if (isSolved()) {
-      say('Solved! Nothing left to do. Tap New Problem for another one!')
+      say('Nothing left to do. Tap New Problem for another one!')
     } else if (eqs.length === 1 && lettersIn(eqs[0]).length > 1 && hasLetterAlone(eqs[0]) && isFinished(eqs[0])) {
       say('Nothing left to simplify! But one equation isn’t enough to find ' + lettersIn(eqs[0]).join(' and ') + '.')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
@@ -1069,7 +1095,9 @@
 
   function say (text) {
     clearTimeout(bubbleTimer)
-    $('#kids-bubble').text(text).addClass('showing')
+    const bubble = $('#kids-bubble').removeClass('showing')
+    bubble[0].getBoundingClientRect() // makes the browser start the little pop over again
+    bubble.text(text).addClass('showing')
     bubbleTimer = setTimeout(hideBubble, 6000)
   }
 
@@ -1091,7 +1119,9 @@
   }
 
   function celebrate () {
-    say('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    // for screen readers: everyone else sees it over the equation. The message box keeps
+    // explaining the move.
+    $('#kids-solved').text('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
     const badges = Object.keys(BADGE_COLORS)
     const shower = $('<div class="hat-party" aria-hidden="true"></div>')
     for (let i = 0; i < 28; i++) {
@@ -1279,7 +1309,7 @@
     }
     const { letter, value } = pickedRule()
     eq.userSubstitute(letter + '=' + value)
-    if (!celebrated) sayInView('Swapped ' + letter + ' for ' + pretty(value))
+    if (!ended) sayInView('Swapped ' + letter + ' for ' + pretty(value))
   }
 
   const spacedText = text => pretty(text).replace(/==?/, ' = ')
@@ -1346,13 +1376,15 @@
       animateTile(button, 'nope')
       const { parts, at } = readPieces(withoutParens(math.parse(before.text)))
       const part = piece === undefined ? before.text : plainText(parts[at[piece]])
-      say('I can’t change ' + pretty(part) + '. Try another tile or button.')
+      say(stepName === 'crunchDivide' && shareDivide(withoutParens(math.parse(before.text))) !== null
+        ? 'More than one thing is being divided here. Try Share It Out first!'
+        : 'I can’t change ' + pretty(part) + '. Try another tile or button.')
       return
     }
     const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
     changeSide(eq, from.side, termsToText(newTerms))
     pieces.forEach((piece, n) => animateTile(sideTiles(from.eqIdx, from.side).eq(from.i + n), 'pop'))
-    if (!celebrated) say(pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces)))
+    if (!ended) say(pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces)))
   }
 
   function changeSide (eq, side, newText) {
@@ -1430,7 +1462,7 @@
     else puff(event.pageX, event.pageY, color)
 
     const zero = [terms[from.i], terms[to]].find(isZero)
-    if (celebrated) return
+    if (ended) return
     if (zero) {
       say((zero.op === '-' ? 'Taking away' : 'Adding') + ' 0 changes nothing!')
     } else {
@@ -1468,13 +1500,13 @@
       original.apply(this, arguments)
       if (!party || !changed) return
       if (!keepHints) setParty(false)
-      else if (!celebrated) hideBubble() // the hint was about the equation before this move
+      else if (!ended) hideBubble() // the hint was about the equation before this move
     })
 
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
       const thing = pretty(arg.toString())
       original.apply(this, arguments)
-      if (celebrated) return
+      if (ended) return
       say({
         '+': theme.crossed + 'Took away ' + thing + ' from both sides',
         '-': theme.crossed + 'Added ' + thing + ' to both sides',
@@ -1508,17 +1540,18 @@
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
-      } else if (!solved && ends) {
-        celebrated = true // keeps the move's own message from replacing this one
-        say(ends)
       } else if (!solved) {
-        if (celebrated) hideBubble() // undone, so the ending's message no longer fits
+        if (ends) say(ends)
+        else if (celebrated || ended) hideBubble() // undone, so what it said no longer fits
+        if (celebrated) $('#kids-solved').text('')
+        ended = Boolean(ends)
         celebrated = false
       }
     })
     wrap(problemProto, 'draw', original => function () {
       badgeByKind = {}
-      celebrated = false
+      celebrated = ended = false
+      $('#kids-solved').text('')
       $('.hat-party').remove() // still falling for the last problem
       hideBubble()
       original.apply(this, arguments)
@@ -1605,7 +1638,7 @@
           decorate()
           showChosen()
           if (party) sayHint()
-          else if (!celebrated) hideBubble() // it may be in the old theme's words
+          else if (!ended) hideBubble() // it may be in the old theme's words
         })
         .find('b').text(THEMES[key].name)
         .prev().html(['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join(''))
@@ -1631,7 +1664,7 @@
         '<button type="button" id="kids-settings" aria-label="Settings"><span aria-hidden="true">⚙️</span><b>Settings</b></button>' +
         '<ul id="kids-legend" aria-label="What each picture means"></ul>' +
       '</div>' +
-      '<div id="kids-bubble" role="status"></div>')
+      '<div id="kids-bubble" role="status"></div><div id="kids-solved" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))
     $('#kids-settings').on('click', openSettings)
     setTheme(remember('ALGEBRA_THEME'))
@@ -1673,7 +1706,7 @@
         .on('click', () => {
           showTab(i)
           if (party) sayHint()
-          else if (!celebrated) hideBubble()
+          else if (!ended) hideBubble()
           // tabs at the top leave the most room for the equation and its buttons
           const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
           tabs[0].scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
@@ -1768,7 +1801,14 @@
       $(id).prepend($('<span></span>').text(title))
       showChosen.push(addChoices(select, title, options(select)))
     }
-    showChosen.push(addChoices('#numManualEntries', 'Number of entries', [1, 2, 3, 4]))
+    $('#numManualEntriesLabel').contents().first().replaceWith('How many equations ')
+    showChosen.push(addChoices($('#numManualEntries').val(1), 'How many equations', [1, 2, 3, 4]))
+
+    // My Own has no type to pick: the number of equations says it. The bundle still reads
+    // the type list, so this keeps what was picked for Random.
+    const type = $('#selectType select')
+    let randomType = type.val()
+    let lastSource
 
     // Where problems come from. The bundle's own switch only knows the last two.
     const addSelect = (id, title, values) => {
@@ -1784,7 +1824,14 @@
 
     // capture phase: runs ahead of the bundle's handler, which knows nothing of the library
     $('#startProblem')[0].addEventListener('click', event => {
-      if (source.val() === 'My Own') return
+      if (source.val() === 'My Own') {
+        const filled = $('.manual-entry-texts').filter((i, box) => box.value.trim())
+        type.val(filled.length > 1 ? 'System of Equations' : 'Equation')
+        if (filled.length > 0) return
+        event.stopImmediatePropagation() // nothing typed yet: a blank board is no use
+        $('.manual-entry-texts').first().trigger('focus')
+        return
+      }
       event.stopImmediatePropagation()
       if (source.val() === 'Random') return startRandom()
       probWorkArea.enteringData = false
@@ -1794,8 +1841,16 @@
 
     const original = probWorkArea.updateNewProblemForm
     probWorkArea.updateNewProblemForm = function () {
-      if (this.enteringData) $('#checkManualEntryCB').prop('checked', source.val() === 'My Own')
+      const myOwn = source.val() === 'My Own'
+      const typed = $('#problemSelectionArea').is('.open') ? $('.manual-entry-texts').map((i, box) => box.value).get() : []
+      if (this.enteringData) {
+        if (lastSource === 'Random') randomType = type.val()
+        lastSource = source.val()
+        $('#checkManualEntryCB').prop('checked', myOwn)
+        type.val(myOwn ? 'System of Equations' : randomType) // the bundle only asks how many for a system
+      }
       original.apply(this, arguments)
+      if (myOwn) $('#selectType').hide()
       const fromLibrary = source.val() === 'Library'
       $('#checkManualEntry').hide() // My Own does its job
       $('#kids-source').toggle(Boolean(this.enteringData))
@@ -1808,6 +1863,7 @@
       showChosen.forEach(show => show())
       $('.manual-entry-texts').each(function (i) {
         $(this).attr({ placeholder: '2*x + 3 = 7', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Equation ' + (i + 1) })
+        if (typed[i]) this.value = typed[i] // the bundle makes new boxes when the number changes
       })
     }
     probWorkArea.updateNewProblemForm()
