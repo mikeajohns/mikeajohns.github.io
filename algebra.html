@@ -129643,7 +129643,8 @@ body.kids.party[data-look="aliens"] {
         '(2*x + 1)*(x - 3) = 2*x*(x - 4) + 15', '8*(x - 3*(x - 4)) = 2*(x + 12)',
         '-3*(2*(x + 5) - 5*(x - 1)) = 4*(x + 5)', '2*(x - 1) + 3*(x - 2) + 4*(x - 3) = 5*(x + 4) + 4',
         '5*(2 - (x - 3)) = 3*(4 - 2*(x + 1)) + 26', '10 - 3*(2*(x - 1) - (x + 4)) = 5*(x - 4)',
-        '(x + 6)*(x - 1) = (x + 2)*(x + 1) + 8'
+        '(x + 6)*(x - 1) = (x + 2)*(x + 1) + 8',
+        '(x + 3)^2 = x^2 + 45', '(x - 5)^2 = x*(x - 7) + 10', '(x + 4)^2 - (x + 1)^2 = 33'
       ]
     },
     Fractions: {
@@ -129702,7 +129703,9 @@ body.kids.party[data-look="aliens"] {
         '3*x^2 - 39*x + 108 = 0', '-2*x^2 - 14*x + 60 = 0', 'x^2/2 - 3*x - 20 = 0',
         'x^2/3 + x = 18', '5*x^2 - 3*x = 2*x^2 + 9*x + 96', '(x + 2)*(x + 7) = 4*(x + 5)',
         'x^2 - 23*x + 132 = 0', '6*x^2 - 30*x - 216 = 0', '(2*x + 1)*(x - 4) = x^2 + 14',
-        '3*(x^2 - 2*x) = 2*(x^2 + 8)', 'x*(x - 9) = -4*(x - 6)', 'x^2 + 19*x + 84 = 0'
+        '3*(x^2 - 2*x) = 2*(x^2 + 8)', 'x*(x - 9) = -4*(x - 6)', 'x^2 + 19*x + 84 = 0',
+        '(x - 4)^2 = 81', '(x + 5)^2 = 4*x + 41', '2*(x - 3)^2 = 50',
+        '(2*x - 1)^2 = 49', '(x - 6)^2 = x + 6', '3*(x + 2)^2 - 5 = 103'
       ]
     },
     Inequalities: {
@@ -129721,7 +129724,8 @@ body.kids.party[data-look="aliens"] {
         '(2*x + 1)/3 > (x + 5)/2', '-5*x/6 + 13 <= -12', '4*(x - 3) - 7*(x + 2) >= 1',
         'x/2 - 3*x/4 < 6', '9*(x - 2) - 4*(3*x - 1) > 2*(x + 8)', '-(x - 8)/2 <= x + 7',
         '3 - (5*x - 2*(x - 4)) > 22', '(3*x - 7)/4 - (x + 1)/2 >= 5', '-2*(4 - 3*x) < 5*(2*x + 4)',
-        '17 - 3*x/5 < 38', '6*(x - (2*x + 3)) >= 3*(x - 12)', '(5 - x)/6 > (x + 10)/3'
+        '17 - 3*x/5 < 38', '6*(x - (2*x + 3)) >= 3*(x - 12)', '(5 - x)/6 > (x + 10)/3',
+        '(x + 2)^2 > x^2 + 24'
       ]
     },
     'Two Equations': {
@@ -129764,7 +129768,8 @@ body.kids.party[data-look="aliens"] {
         'x*(x + 5) = x^2 + 5*(x + 1)', '(x + 4)/2 - (x - 4)/2 = 4', '2*(x + 3*(x - 2)) = 4*(2*x - 5) + 6',
         '7*(x - 2) - 3*(x + 4) = 2*(2*x - 13)', '(x - 1)*(x + 6) = x^2 + 5*x + 6', '5*(x + 2) - 2*(x - 4) = 9*(x + 2)',
         '(3*x + 6)/3 - (2*x - 8)/2 = 6', 'x/2 + (x - 3)/3 = 5*x/6 + 1', '-(2*x - 3*(x + 1)) = 3*(1 - 2*x)',
-        '(x + 5)*(x - 2) = x^2 + 3*x - 10', '4*(x - 3) - 2*(x - 7) = 2*(x + 3)', '(x + 6)*(x + 2) = x^2 - 5*x + 12'
+        '(x + 5)*(x - 2) = x^2 + 3*x - 10', '4*(x - 3) - 2*(x - 7) = 2*(x + 3)', '(x + 6)*(x + 2) = x^2 - 5*x + 12',
+        '(x + 2)^2 = x^2 + 4', '(x - 3)^2 = x^2 - 6*x + 9', '(x + 5)^2 = x*(x + 10)'
       ]
     }
   }
@@ -130399,6 +130404,23 @@ body.kids.party[data-look="aliens"] {
     return minus ? '-(' + termsToText(terms) + ')' : termsToText(terms)
   }
 
+  // 3 * (x - 4) ^ 2 -> 3 * (x - 4) * (x - 4), or null if no parentheses have a power.
+  // Multiplying them out is the next step.
+  function openPowers (node) {
+    const product = readProduct(node, true)
+    let opened = false
+    product.top = product.top.flatMap(text => {
+      const power = withoutParens(math.parse(text))
+      if (!power.isOperatorNode || power.op !== '^') return [text]
+      const inside = withoutParens(power.args[0])
+      const times = numberIn(power.args[1].toString())
+      if (!isSum(inside) || !Number.isInteger(times) || times < 2 || times > 9) return [text]
+      opened = true
+      return Array(times).fill('(' + inside.toString() + ')')
+    })
+    return opened ? productToText(product) : null
+  }
+
   // (2 + 6) / 4 still has divides to crunch once shared out: 2 / 4 and 6 / 4. But
   // (5 + 1) / 2 and (3 + sqrt(5)) / 2 are as simple as they get: some part won't divide.
   function shouldShareDivide (term) {
@@ -130444,6 +130466,8 @@ body.kids.party[data-look="aliens"] {
         return fixed && [fixed]
       }
       after = withoutParens(math.parse(text))
+    } else if (stepName === 'multiplyOut' && openPowers(inside) !== null) {
+      after = withoutParens(math.parse(openPowers(inside)))
     } else {
       const expr = new expression.Expression(term.text)
       expr.runSimplify(stepName)
