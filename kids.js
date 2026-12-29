@@ -26,10 +26,6 @@
     })
   }
 
-  // No problem graph: the bundle still asks for one, so give it a board that draws nothing
-  const nothing = { create: () => nothing }
-  window.JXG = { JSXGraph: { initBoard: () => nothing } }
-
   // Without this, phones lay the page out at desktop width and shrink everything
   if ($('meta[name="viewport"]').length === 0) {
     $('head').append('<meta name="viewport" content="width=device-width, initial-scale=1">')

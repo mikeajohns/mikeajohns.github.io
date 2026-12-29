@@ -1031,102 +1031,7 @@ module.exports = {
   simplifyHumanNameToFunctionNameMap
 }
 
-},{"./DebugStuff":1,"./GuiAction":4,"./GuiObj":5,"./MathJsHelper":6,"./formula-gui-utils":11,"./utils":1008,"jquery":37,"mathjs":912,"mathjs/lib/browser/math.js":38,"nerdamer":995,"nerdamer/Algebra":991,"nerdamer/Solve":994}],3:[function(require,module,exports){
-// 3D Graphs References
-// https://jsxgraph.uni-bayreuth.de/wp/about/index.html
-// https://jsxgraph.uni-bayreuth.de/~alfred/jsxdev/3D/demo3d.html
-// http://jsxgraph.org/docs/symbols/Functiongraph3D.html
-
-const $ = require('jquery')
-const { buildInnerHtml } = require('./formula-gui-utils')
-const { GuiObj } = require('./GuiObj')
-
-const GRAPH_LINE_COLORS = [
-  'blue',
-  'green',
-  'red',
-  'gray'
-]
-
-class Grapher extends GuiObj {
-  constructor (htmlId) {
-    super()
-    this.htmlId = htmlId
-  }
-
-  setProblem (prob) {
-    this.prob = prob
-    this.funcs = this.prob.originalProblems
-  }
-
-  initBoard () {
-    this.board = JXG.JSXGraph.initBoard(this.htmlId, {
-      boundingbox: [-8, 8, 8, -8],
-      keepaspectratio: false,
-      axis: false
-    })
-  }
-
-  redraw () {
-    this.initBoard()
-    const numVariables = this.prob.getVariables().length
-    console.log('Num variables to graph:', numVariables)
-    if (numVariables === 3) {
-      this.redraw3d()
-    } else if (numVariables === 2) {
-      // this.redraw2d() //TODO would be nice to have this work, but 3d is OK too
-      this.redraw3d()
-    } else {
-      let noticeStr = ''
-      if (numVariables < 2) {
-        noticeStr = 'Too few variables to graph'
-      } else {
-        noticeStr = 'Too many variables to graph'
-      }
-      const noticeHtml = buildInnerHtml('i', noticeStr)
-      $('#' + this.htmlId).html('').html(noticeHtml)
-      console.log('Nothing to graph, number of variables:', numVariables, '-', this.prob.getVariables())
-    }
-  }
-
-  redraw2d () {
-    const box = [-5, 5]
-    this.board.create('curve',
-      [
-        this.funcs[0].getFofVars(),
-        this.funcs[1].getFofVars(),
-        box, box]
-    )
-  }
-
-  redraw3d () {
-    const box = [-5, 5]
-    const view = this.board.create('view3d',
-      [
-        [-6, -3], [8, 8],
-        [box, box, box]
-      ],
-      {
-        xPlaneRear: { visible: false },
-        yPlaneRear: { visible: false }
-      }
-    )
-
-    for (let i = 0; i < this.funcs.length; i++) {
-      const thisFofX = this.funcs[i].getFofVars()
-      view.create('functiongraph3d', [thisFofX, box, box], {
-        strokeWidth: 0.5,
-        strokeColor: GRAPH_LINE_COLORS[i],
-        stepsU: 70,
-        stepsV: 70
-      })
-    }
-  }
-}
-
-module.exports = { Grapher }
-
-},{"./GuiObj":5,"./formula-gui-utils":11,"jquery":37}],4:[function(require,module,exports){
+},{"./DebugStuff":1,"./GuiAction":4,"./GuiObj":5,"./MathJsHelper":6,"./formula-gui-utils":11,"./utils":1008,"jquery":37,"mathjs":912,"mathjs/lib/browser/math.js":38,"nerdamer":995,"nerdamer/Algebra":991,"nerdamer/Solve":994}],4:[function(require,module,exports){
 const guis = require('./formula-gui-utils')
 const $ = require('jquery')
 
@@ -2189,7 +2094,6 @@ module.exports = {
 const statistics = require('./StatisticsLog')
 const prob = require('./Problem')
 const expression = require('./Expression')
-const grapher = require('./Grapher')
 const { PROBLEM_GENERATION_TYPE, DROP_EXPLAINER_ID } = require('./Problem')
 const { debugLog } = require('./DebugStuff')
 $ = require('jquery')
@@ -2204,7 +2108,6 @@ const WORKING_AREA_SELECTOR = '#problem-working-area'
 const STATISTICS_BUTTON_SELECTOR = '#statistics-button'
 const USER_KEY = 'ALGEBRA_USER' // for future use
 const INCLUDES = ['mathjs: https://mathjs.org/',
-  'JSX Graph: https://jsxgraph.uni-bayreuth.de/',
   'jquery: https://jquery.com/',
   'woff2base64: https://www.npmjs.com/package/woff2base64',
   'nerdamer: https://www.npmjs.com/package/nerdamer',
@@ -2235,7 +2138,6 @@ if (typeof window !== 'undefined') {
 class ProblemWorkingArea {
   constructor () {
     this.canDraw = (typeof window !== 'undefined')
-    this.grapher = new grapher.Grapher('jsxTest')
     this.statisticsLog = new statistics.StatisticsLog(USER_KEY)
 
     const initialProblem = prob.makeNewProblem(
@@ -2258,7 +2160,6 @@ class ProblemWorkingArea {
 
   setupForNewProblem (prob) {
     const theThis = this
-    this.grapher.setProblem(prob)
     this.problem = prob
     this.problem.setOnChangeCallback(function () {
       theThis.onChildModified()
@@ -2307,13 +2208,11 @@ class ProblemWorkingArea {
   }
 
   draw () {
-    this.grapher.draw()
     this.problem.draw()
     this.resetDraggables()
   }
 
   redraw () {
-    this.grapher.redraw()
     this.problem.redraw()
     this.resetDraggables()
   }
@@ -2604,7 +2503,7 @@ function getAppliedOperator (el) {
 
 module.exports = { ProblemWorkingArea }
 
-},{"./DebugStuff":1,"./Expression":2,"./Grapher":3,"./GuiAction":4,"./Problem":7,"./StatisticsLog":9,"./package.json":1006,"jquery":37}],9:[function(require,module,exports){
+},{"./DebugStuff":1,"./Expression":2,"./GuiAction":4,"./Problem":7,"./StatisticsLog":9,"./package.json":1006,"jquery":37}],9:[function(require,module,exports){
 const { debugLog } = require('./DebugStuff')
 
 class StatisticsLog {
@@ -128701,7 +128600,6 @@ module.exports={
     "isexe": "^2.0.0",
     "jquery": "^3.6.0",
     "jquery-ui": "^1.13.1",
-    "jsxgraph": "^1.4.4",
     "katex": "^0.15.2",
     "mathjax": "^3.2.2",
     "mathjs": "^10.6.1",
@@ -128912,12 +128810,6 @@ module.exports = { deduplicateList, xor }
     padding: 5px;
 }
 
-/*TODO just a proof of concept*/
-#jsxTest {
-    width: 500px;
-    height: 500px;
-}
-
 .action-button {
     background-color: goldenrod;
     padding-top: 5px;
@@ -128985,11 +128877,6 @@ module.exports = { deduplicateList, xor }
         <div>
             <h1>Problem Working Area</h1>
             <div id="problem-working-area"></div>
-        </div>
-        <br>
-        <div>
-            <h1>Problem Graph</h1>
-            <div id="jsxTest"></div>
         </div>
         <script src="kids.js"></script>
     </body>
