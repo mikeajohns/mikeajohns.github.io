@@ -191,7 +191,7 @@ class Expression extends GuiObj {
     debugLog('Start drag drop', this.toString(), 'arg:', argumentExpr.toString())
     const splittedEq = guis.splitComparison(this.mathJsExpr)
     let leftSideExpr = splittedEq[0]
-    const comparator = splittedEq[1]
+    let comparator = splittedEq[1]
     let rightSideExpr = splittedEq[2]
 
     if (guis.PLUS_OPS.includes(appliedOperation)) {
@@ -200,6 +200,10 @@ class Expression extends GuiObj {
     } else if (guis.MULT_OPS.includes(appliedOperation)) {
       leftSideExpr = processTermsForDragDropMult(appliedOperation, argumentExpr, leftSideExpr)
       rightSideExpr = processTermsForDragDropMult(appliedOperation, argumentExpr, rightSideExpr)
+      // multiplying or dividing by a negative turns an inequality around (= stays =)
+      if (argumentExpr.variables.length === 0 && argumentExpr.mathJsExpr.evaluate() < 0) {
+        comparator = reverseOperation(comparator)
+      }
     }
     this.setExpr(math.parse(leftSideExpr.toString() + comparator + rightSideExpr.toString()))
     this.onModify()
@@ -1588,7 +1592,8 @@ function applyFunctionLeftAndRight (func, expr) {
 }
 
 function fixSingleEqualsToDouble (equationText) {
-  return equationText.replace(/([^=])=([^=])/g, '$1==$2')
+  return equationText.replace(/≤/g, '<=').replace(/≥/g, '>=')
+    .replace(/([^=<>!])=([^=])/g, '$1==$2')
 }
 
 function removeExtraEq (equationText) {
@@ -2890,6 +2895,8 @@ const OPERATION_TRANSLATE_LOOKUP = {
   '/': '/', // not sure, can't do the \\frac{1}{2} thing for just an operation, but may
   '+': '+',
   '-': '-',
+  '<': '\\lt',
+  '>': '\\gt',
   '<=': '\\leq',
   '>=': '\\geq'
 }
@@ -2902,7 +2909,8 @@ function surroundTex (s) {
   if (s.startsWith(TEX_MARKERS) && s.endsWith(TEX_MARKERS)) {
     throw new Error('Already marked for TEX rendering: ' + s)
   }
-  return TEX_MARKERS + s + TEX_MARKERS
+  // this goes into the page as HTML, where a bare < could start a tag
+  return TEX_MARKERS + s.replace(/</g, '\\lt ').replace(/>/g, '\\gt ') + TEX_MARKERS
 }
 
 function mathjaxRefresh () {
@@ -129244,6 +129252,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 @media (max-width: 600px) { #kids-settings b { display: none; } }
 .theme-icon { display: flex; }
 .settings-dialog p { font-size: 22px; font-weight: 600; }
+.kids-dialog .kids-signs { justify-content: center; margin-bottom: 22px; }
+.kids .kids-dialog .kids-signs button { min-width: 96px; font-size: 40px; line-height: 1; }
 .kids-dialog .kids-themes { flex-wrap: wrap; margin-bottom: 22px; }
 .kids .kids-dialog .kids-themes button { display: flex; flex: 1 1 150px; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; background: #fff; color: #17264d; box-shadow: inset 0 0 0 3px var(--line); }
 .kids .kids-dialog .kids-themes button[aria-pressed="true"] { box-shadow: inset 0 0 0 5px #f0a800; }
@@ -129507,7 +129517,7 @@ body.kids.party[data-look="aliens"] {
       }
     }
   }
-  // Problems by type, all with whole-number answers. Equations of a system are split by ;
+  // Problems by type, all with whole-number answers (but see Tricky). Equations of a system are split by ;
   const LIBRARY = {
     'One Step': [
       'x + 4 = 10', 'x - 3 = 5', '2*x = 12', 'x/3 = 4', 'x + 7 = 15',
@@ -129549,22 +129559,35 @@ body.kids.party[data-look="aliens"] {
       'x^2 + 5*x + 6 = 0', 'x^2 - 2*x - 8 = 0', 'x^2 - 6*x + 9 = 0', 'x^2 - 4*x = 0', 'x^2 + 3*x - 10 = 0',
       'x^2 - 8*x + 15 = 0', '2*x^2 - 8 = 0', 'x^2 + 2*x - 15 = 0', 'x^2 - 25 = 0', 'x^2 - 10*x + 16 = 0'
     ],
+    Inequalities: [
+      'x + 3 < 7', 'x - 4 > 2', '2*x >= 10', '3*x + 1 <= 13', 'x/2 > 5',
+      '4*x - 3 < 9', '-2*x < 6', '-3*x >= 12', '1 - 2*x > 7', '5*x > 2*x + 12',
+      '2*(x + 1) <= 8', 'x/3 + 2 >= 4', '9 < x + 5', '-4*x + 3 <= -5', '3*x + 10 > 5*x'
+    ],
     'Two Equations': [
       'x + y = 5; x - y = 1', 'y = 2*x; x + y = 9', 'x = y + 3; x + y = 11',
       'x + y = 10; x - y = 4', 'y = x + 2; 2*x + y = 14', 'x = 3*y; x + y = 12',
       'x + 2*y = 8; x - y = 2', '2*x + y = 7; x + y = 5', 'y = x - 1; 3*x + y = 15',
       'x = 4; x + y = 9', 'y = 3; 2*x + y = 11', 'x - y = 3; 2*x + y = 12',
       'x + 3*y = 10; x = 2*y', 'y = 4*x; y - x = 9', 'x + y = 12; y = x + 4'
+    ],
+    // No answer, always true, or an ordinary answer that only looks odd: no guessing
+    Tricky: [
+      'x + 3 = x + 5', '2*(x + 3) = 2*x + 6', '5*x = 3*x', '2*x + 1 = 2*x + 7', '3*x + 4 = x + 2*x + 4',
+      '2*(x + 3) = 6', '3*(x + 1) = 3*x + 5', '4*x - 8 = 4*(x - 2)', '4*x + 1 = x + 1', 'x - 4 = x + 4',
+      'x + x = 2*x', '7 - x = 7 + x', '2*(x + 4) = 2*x + 3', '5*x + 5 = 5*(x + 1)', '5*x - 2 = 2*x + 3*x + 4'
     ]
   }
   const FIRST_KIND = 'Like Terms' // the page opens with one of these
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
+    'A < or > works like an =, but dividing or multiplying by a negative turns it around.',
     'Same kind, like 3x and 2x? Drag one tile onto the other to combine them.',
     'Simplify each tile before you combine it: 2·3 has to become 6 first.',
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
+    'Letters all gone? Then either nothing works, like 3 = 5, or everything does, like 4 = 4.',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
     'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
     'In Settings you can pick party hats, pets or aliens, or keep Hint on all the time.'
@@ -129677,6 +129700,10 @@ body.kids.party[data-look="aliens"] {
     }
   }
 
+  const TURNED = { '<': '>', '>': '<', '<=': '>=', '>=': '<=' }
+  const comparatorOf = eq => guis.splitComparison(eq.mathJsExpr)[1]
+  const isInequality = eq => comparatorOf(eq) in TURNED
+
   const isNear = (a, b) => math.abs(math.subtract(a, b)) < 1e-6 * Math.max(1, math.abs(a))
 
   // How far apart an equation's two sides are when its letters have these values
@@ -129704,6 +129731,52 @@ body.kids.party[data-look="aliens"] {
     }
   }
 
+  // Whether an equation or inequality is true when its letters have these values
+  function holds (eq, values) {
+    const difference = gap(eq, values)
+    const comparator = comparatorOf(eq)
+    return difference === 0 ? comparator.includes('=') : comparator[0] === (difference < 0 ? '<' : '>')
+  }
+
+  /*
+   * An inequality has a whole range of answers. This tries numbers on, near and far from
+   * each edge: the finished problem and the original have to agree on every one.
+   */
+  function sameAnswers (problem) {
+    try {
+      const tries = {}
+      for (const eq of problem.currentProblemsState) {
+        const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+        const [letter, other] = left.isSymbolNode ? [left, right] : [right, left]
+        const edge = other.evaluate()
+        tries[letter.name] = (tries[letter.name] || []).concat([0, 0.01, -0.01, 1, -1, 1000, -1000].map(step => edge + step))
+      }
+      let guesses = [{}]
+      for (const letter in tries) {
+        guesses = guesses.flatMap(guess => tries[letter].map(value => ({ ...guess, [letter]: value })))
+      }
+      const fits = (eqs, guess) => eqs.every(eq => holds(eq, guess))
+      return guesses.every(guess => fits(problem.originalProblems, guess) === fits(problem.currentProblemsState, guess))
+    } catch (e) { // a letter is left over
+      return false
+    }
+  }
+
+  const solvedRanges = () => probWorkArea.problem.currentProblemsState.filter(isInequality).map(answerInWords).join(', and ')
+
+  // x > 3, 3 < x: 'x can be anything more than 3'
+  function answerInWords (eq) {
+    const [left, comparator, right] = guis.splitComparison(eq.mathJsExpr)
+    const [letter, value, sign] = left.isSymbolNode ? [left, right, comparator] : [right, left, TURNED[comparator]]
+    const edge = pretty(value.toString())
+    return letter.name + ' can be ' + {
+      '<': 'anything less than ' + edge,
+      '>': 'anything more than ' + edge,
+      '<=': edge + ' or anything less',
+      '>=': edge + ' or anything more'
+    }[sign]
+  }
+
   /*
    * 'never' for an equation like 3 = 4 and 'always' for one like 0 = 0, where the
    * letters are all gone and no single answer exists. Otherwise null. The original
@@ -129715,6 +129788,16 @@ body.kids.party[data-look="aliens"] {
       const same = left.toString() === right.toString()
       if (!same && eq.mathJsExpr.filter(n => n.isSymbolNode).length > 0) return null
       if (!isFinished(eq)) return null
+      if (isInequality(eq)) {
+        if (problem.originalProblems.length > 1) return null
+        const end = holds(eq, {}) // both sides the same, or no letters left
+        const agrees = [0, 1.37, -4.53, 1e6, -1e6].every(seed => {
+          const values = {}
+          problem.getVariables().forEach((letter, i) => { values[letter] = seed + i * 1.19 })
+          return holds(problem.originalProblems[0], values) === end
+        })
+        return agrees ? (end ? 'always' : 'never') : null
+      }
       const end = same || gap(eq, {}) === 0 ? 'always' : 'never'
       if (problem.originalProblems.length > 1) return problem.hasSolution() ? null : end
       const gaps = [1.37, 2.91, -4.53].map(seed => {
@@ -129874,6 +129957,7 @@ body.kids.party[data-look="aliens"] {
   }
 
   function productToText ({ minus, top, bottom }) {
+    if (top.join() === '0' && bottom.length === 0) return '0' // never -0
     const wrap = piece => top.length + bottom.length > 1 && isProduct(math.parse(piece)) ? '(' + piece + ')' : asFactor(piece)
     return (minus ? '-' : '') + (top.length > 0 ? top : ['1']).map(wrap).join(' * ') +
       bottom.map(piece => ' / ' + asFactor(/[*/]/.test(piece) ? '(' + piece + ')' : piece)).join('')
@@ -130209,7 +130293,7 @@ body.kids.party[data-look="aliens"] {
       .replace(/\+?addSubtract\(/g, '±(').replace(/sqrt\(/g, '√(').replace(/([±√])\(([\w.]+)\)/g, '$1$2')
       .replace(/(\d)\*(?=[a-z])/gi, '$1').replace(/\*/g, '·')
       .replace(/\^(\d)/g, (m, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d])
-      .replace(/-/g, '−')
+      .replace(/-/g, '−').replace(/<=/g, '≤').replace(/>=/g, '≥')
   }
 
   function signedText (term) {
@@ -130368,8 +130452,8 @@ body.kids.party[data-look="aliens"] {
       if (end === null || (message && end !== 'never')) return
       const text = spacedText(eq.toString())
       message = end === 'never'
-        ? text + ' can’t be true, so this problem has no answer. You didn’t do anything wrong!'
-        : text + ' is always true, so lots of answers work. You didn’t do anything wrong!'
+        ? text + ' can’t be true, so this problem has no answer. You figured it out!'
+        : text + ' is always true, so ' + (probWorkArea.problem.originalProblems.length > 1 ? 'lots of answers work' : 'any number works') + '. You figured it out!'
     })
     return message
   }
@@ -130399,7 +130483,8 @@ body.kids.party[data-look="aliens"] {
     } else if (shown.find('.would-help').length > 0) {
       say('No matching ' + theme.many + ' on the same side. Try a glowing button, or move a tile across.')
     } else {
-      say('No matching ' + theme.many + ' on the same side. Try moving a tile across the =.')
+      const sign = eqs.length === 1 ? pretty(comparatorOf(eqs[0])).replace('==', '=') : '='
+      say('No matching ' + theme.many + ' on the same side. Try moving a tile across the ' + sign + '.')
     }
   }
 
@@ -130417,7 +130502,7 @@ body.kids.party[data-look="aliens"] {
           helps = terms.some(term => trySimplifyTerm(term, name))
         } else {
           try {
-            helps = eq.doesSimplifyChange(name)
+            helps = eq.doesSimplifyChange(name) && !(name === 'solveforQuadratic' && isInequality(eq))
           } catch (e) { /* the rule doesn't apply to this expression */ }
         }
         if (helps) {
@@ -130437,6 +130522,9 @@ body.kids.party[data-look="aliens"] {
 
   function say (text) {
     clearTimeout(bubbleTimer)
+    // x < 3 is a whole range of answers, so once it's solved, say what it means too
+    const meaning = celebrated ? solvedRanges() : ''
+    if (meaning) text += /[.!?]$/.test(text) ? ' So ' + meaning + '!' : '. So ' + meaning + '!'
     const bubble = $('#kids-bubble').removeClass('showing')
     bubble[0].getBoundingClientRect() // makes the browser start the little pop over again
     bubble.text(text).addClass('showing')
@@ -130463,7 +130551,12 @@ body.kids.party[data-look="aliens"] {
   function celebrate () {
     // for screen readers: everyone else sees it over the equation. The message box keeps
     // explaining the move.
-    $('#kids-solved').text('Solved! ' + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    const meaning = solvedRanges()
+    $('#kids-solved').text('Solved! ' + (meaning ? meaning + '. ' : '') + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    rainBadges()
+  }
+
+  function rainBadges () {
     const badges = Object.keys(BADGE_COLORS)
     const shower = $('<div class="hat-party" aria-hidden="true"></div>')
     for (let i = 0; i < 28; i++) {
@@ -130556,6 +130649,11 @@ body.kids.party[data-look="aliens"] {
           action.callback = () => swapIn(eq, $('#' + action.id))
         } else if (action.buttonText === 'Mark to Substitute') {
           action.callback = () => pick(eq, $('#' + action.id))
+        } else if (action.buttonText === 'Solve for Quadratic' && isInequality(eq)) {
+          action.callback = () => {
+            animateTile($('#' + action.id), 'nope')
+            say('Solve Squares only works with an =.')
+          }
         } else if (action.buttonText === 'Edit expression') {
           action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
         }
@@ -130610,7 +130708,7 @@ body.kids.party[data-look="aliens"] {
     const rule = asRule(eq)
     if (!rule) {
       animateTile(button, 'nope')
-      sayInView('Get a letter all by itself first, like x = 3 − y. Then you can pick it.')
+      sayInView('Get a letter all by itself on one side of an = first, like x = 3 − y. Then you can pick it.')
       return
     }
     picked = picked === eq ? undefined : eq // a second tap takes it back
@@ -130654,7 +130752,7 @@ body.kids.party[data-look="aliens"] {
     if (!ended) sayInView('Swapped ' + letter + ' for ' + pretty(value))
   }
 
-  const spacedText = text => pretty(text).replace(/==?/, ' = ')
+  const spacedText = text => pretty(text).replace(/==?|[<>≤≥]/, sign => ' ' + sign[0] + ' ')
 
   // ---------- drag one tile onto another ----------
 
@@ -130815,6 +130913,30 @@ body.kids.party[data-look="aliens"] {
     }
   }
 
+  // Multiplying or dividing by a negative turns < and > around. The child works that
+  // out here, and the move only happens once they have it right.
+  function askWhichWay (eq, op, thing, onRight) {
+    const doing = op === '*' ? 'dividing' : 'multiplying'
+    const now = comparatorOf(eq)
+    const dialog = openDialog('You’re ' + doing + ' both sides by ' + thing + '. Which way should the sign point after that?')
+    const choices = $('<div class="kids-choices kids-signs" role="group" aria-label="Sign"></div>')
+    for (const sign of [now, TURNED[now]].sort()) {
+      const name = (sign[0] === '<' ? 'less than' : 'more than') + (sign[1] ? ' or equal to' : '')
+      $('<button type="button"></button>').attr('aria-label', name).text(pretty(sign)).appendTo(choices).on('click', event => {
+        if (sign !== now) {
+          dialog[0].close()
+          onRight()
+          return
+        }
+        animateTile($(event.target), 'nope')
+        dialog.find('p').text('Try it with numbers! 1 < 2 is true. ' +
+          'Times −1, that’s −1 and −2, and −1 is more than −2. So what does a negative do to the sign?')
+      })
+    }
+    dialog.find('p').attr('role', 'status').after(choices)
+    dialog.find('.ok').text('Never mind')
+  }
+
   // ---------- hooking into the bundle ----------
 
   function wrap (proto, name, make) {
@@ -130847,6 +130969,24 @@ body.kids.party[data-look="aliens"] {
 
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
       const thing = pretty(arg.toString())
+      if ('*/'.includes(op) && isInequality(this)) {
+        if (arg.variables.length > 0) {
+          this.redraw() // puts the dragged tile back
+          say('We don’t know if ' + thing + ' is a negative, so we can’t tell which way the sign should point. Try another tile!')
+          return
+        }
+        if (arg.mathJsExpr.evaluate() < 0) {
+          this.redraw()
+          askWhichWay(this, op, thing, () => {
+            original.apply(this, arguments)
+            probWorkArea.resetDraggables()
+            const eqIdx = probWorkArea.problem.currentProblemsState.indexOf(this)
+            animateTile($('#problem-expression-' + eqIdx + ' .side-0').next(), 'pop')
+            if (!ended) say((op === '*' ? 'Divided' : 'Multiplied') + ' both sides by ' + thing + ', so the sign turned around!')
+          })
+          return
+        }
+      }
       original.apply(this, arguments)
       if (ended) return
       say({
@@ -130864,6 +131004,7 @@ body.kids.party[data-look="aliens"] {
       const eqs = this.currentProblemsState
       if (!eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
       if (eqs.some(eq => lettersIn(eq).length > 1)) return false // x = 3 - y isn't an answer
+      if (this.originalProblems.concat(eqs).some(isInequality)) return sameAnswers(this)
       if (worksInOriginal(this)) return true
       if (!this.problemsSolved) return false // the bundle found no answers to compare
       const matches = eqs.length === 1 ? matchesAnswers(eqs[0], this.problemsSolved) : undefined
@@ -130883,8 +131024,13 @@ body.kids.party[data-look="aliens"] {
         celebrated = true
         celebrate()
       } else if (!solved) {
-        if (ends) say(ends)
-        else if (celebrated || ended) hideBubble() // undone, so what it said no longer fits
+        if (ends) {
+          say(ends)
+          if (!ended) { // spotting that there's no single answer is solving it
+            probWorkArea.finishProblem()
+            rainBadges()
+          }
+        } else if (celebrated || ended) hideBubble() // undone, so what it said no longer fits
         if (celebrated) $('#kids-solved').text('')
         ended = Boolean(ends)
         celebrated = false
@@ -131114,7 +131260,7 @@ body.kids.party[data-look="aliens"] {
 
   function startFromLibrary (kind) {
     const equations = pickFromLibrary(kind).split(';')
-      .map(text => new expression.Expression(text.trim().replace('=', '==')))
+      .map(text => new expression.Expression(text.trim().replace(/([^<>])=/, '$1==')))
     const Problem = probWorkArea.problem.constructor
     // Stats counts problems by difficulty, so the kind gets a line of its own there
     probWorkArea.setupForNewProblem(new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', kind, equations))
