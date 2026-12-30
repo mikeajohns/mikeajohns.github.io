@@ -129401,8 +129401,8 @@ body.kids.party[data-look="aliens"] {
 .line > .line-dot { position: absolute; z-index: 2; top: 25px; margin-left: -15px; visibility: hidden; pointer-events: none; }
 .line > .line-dot.shown { visibility: visible; animation: pop .4s; }
 .line > .line-dot.filled, .fills .line-dot { background: var(--go); }
-.kids .line > button { position: absolute; z-index: 1; top: 0; height: 100%; min-height: 0; padding: 0; transform: translateX(-50%); border-radius: 12px; background: none; box-shadow: none; color: inherit; }
-.kids .line > button:hover { background: rgb(36 102 184 / .12); }
+.kids .line > button, .kids.party .line > button { position: absolute; z-index: 1; top: 0; height: 100%; min-height: 0; padding: 0; transform: translateX(-50%); border-radius: 12px; background: none; box-shadow: none; color: inherit; }
+.kids .line > button:hover, .kids.party .line > button:hover { background: rgb(36 102 184 / .12); }
 .line > button i { position: absolute; left: 50%; top: 28px; width: 4px; height: 24px; margin-left: -2px; border-radius: 2px; background: #17264d; }
 .line > button.between i { top: 33px; height: 14px; width: 3px; opacity: .6; }
 .line > button span { position: absolute; left: 0; right: 0; top: 62px; font-size: 22px; line-height: 28px; text-align: center; }
@@ -129413,7 +129413,7 @@ body.kids.party[data-look="aliens"] {
 .kids .line > button.nope { animation: line-nope .4s; }
 @keyframes line-nope { 20%, 60% { transform: translateX(calc(-50% - 6px)); } 40%, 80% { transform: translateX(calc(-50% + 6px)); } }
 .line-choices { justify-content: center; }
-.kids .line-choices button { display: inline-flex; align-items: center; gap: 10px; color: #17264d; }
+.kids .line-cell .line-choices button { display: inline-flex; align-items: center; gap: 10px; background: #e2f1ff; box-shadow: inset 0 0 0 2px #2466b8; color: #17264d; }
 @media (max-width: 600px) {
   .kids .line-cell { padding: 14px 6px 12px; }
   .line-words { font-size: 18px; min-height: 4.05em; padding: 0 6px; }
