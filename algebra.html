@@ -1947,7 +1947,11 @@ function generateSetOfEquationsFromDifficulty (difficulty) {
       equations.push(generateRandomEquationFromDifficulty(type, difficulty))
     }
     const prob = new Problem(type, difficulty, equations)
-    prob.solve()
+    try {
+      prob.solve()
+    } catch (e) {
+      continue // no single answer, so make another set
+    }
 
     if (prob.hasSolution()) {
       return equations
@@ -130018,14 +130022,39 @@ body.kids.party[data-look="aliens"] {
     }[sign]
   }
 
+  // The -4 of a square root of -4, once it's crunched down to that. Otherwise null.
+  function negativeRoot (eq) {
+    const roots = eq.mathJsExpr.filter(node => node.isFunctionNode && node.fn.name === 'sqrt')
+      .map(root => withoutParens(root.args[0]))
+    return roots.find(inside => {
+      const mono = monomial(inside)
+      return mono && Object.keys(mono.powers).length === 0 && math.smaller(mono.coef, 0) &&
+        Object.values(CRUNCH).every(step => crunchOnce(inside, step) === null)
+    }) || null
+  }
+
+  // a * x^2 + b * x + c = 0 with nothing under the root to take a square root of
+  function hasNoRealAnswer (eq) {
+    const letters = lettersIn(eq)
+    if (letters.length !== 1 || isInequality(eq)) return false
+    const at = x => gap(eq, { [letters[0]]: x })
+    const c = at(0)
+    const a = (at(1) + at(-1)) / 2 - c
+    const b = (at(1) - at(-1)) / 2
+    const isQuadratic = [2.5, -3.7].every(x => isNear(at(x), a * x * x + b * x + c))
+    return isQuadratic && b * b - 4 * a * c < 0
+  }
+
   /*
    * 'never' for an equation like 3 = 4 and 'always' for one like 0 = 0, where the
    * letters are all gone and no single answer exists. Otherwise null. The original
    * problem has to agree, since multiplying both sides by 0 also gives 0 = 0.
+   * The square root of a negative number means 'never' too.
    */
   function deadEnd (problem, eq) {
     try {
       const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+      if (negativeRoot(eq) && problem.originalProblems.length === 1 && hasNoRealAnswer(problem.originalProblems[0])) return 'never'
       const same = left.toString() === right.toString()
       if (!same && eq.mathJsExpr.filter(n => n.isSymbolNode).length > 0) return null
       if (!isFinished(eq)) return null
@@ -130711,9 +130740,14 @@ body.kids.party[data-look="aliens"] {
       $('#problem-expression-' + i).toggleClass('never', end === 'never').toggleClass('always', end === 'always')
       if (end === null || (message && end !== 'never')) return
       const text = spacedText(eq.toString())
-      message = end === 'never'
-        ? text + ' can’t be true, so this problem has no answer. You figured it out!'
-        : text + ' is always true, so ' + (probWorkArea.problem.originalProblems.length > 1 ? 'lots of answers work' : 'any number works') + '. You figured it out!'
+      const root = negativeRoot(eq)
+      if (root) {
+        message = 'No number times itself makes ' + pretty(root.toString()) + ', so this problem has no answer. You figured it out!'
+      } else if (end === 'never') {
+        message = text + ' can’t be true, so this problem has no answer. You figured it out!'
+      } else {
+        message = text + ' is always true, so ' + (probWorkArea.problem.originalProblems.length > 1 ? 'lots of answers work' : 'any number works') + '. You figured it out!'
+      }
     })
     return message
   }
@@ -131409,6 +131443,7 @@ body.kids.party[data-look="aliens"] {
     // on its own, with nothing left to combine
     wrap(problemProto, 'isProblemSolved', original => function () {
       const eqs = this.currentProblemsState
+      if (eqs.some(eq => deadEnd(this, eq) !== null)) return false // no answer, or lots of them
       if (!eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
       if (eqs.some(eq => lettersIn(eq).length > 1)) return false // x = 3 - y isn't an answer
       if (this.originalProblems.concat(eqs).some(isInequality)) return sameAnswers(this)
@@ -131784,8 +131819,8 @@ body.kids.party[data-look="aliens"] {
   }
 
   /*
-   * The bundle's generator sometimes makes a system with no single answer, and throws
-   * before there is a new problem. Another go nearly always works.
+   * If the bundle's generator throws, there is no new problem and nothing happens. Another
+   * go nearly always works.
    */
   function startRandom () {
     const before = probWorkArea.problem
