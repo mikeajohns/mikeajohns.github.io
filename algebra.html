@@ -129286,7 +129286,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids-dialog .kids-themes { flex-wrap: wrap; margin-bottom: 22px; }
 .kids .kids-dialog .kids-themes button { display: flex; flex: 1 1 150px; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; background: #fff; color: #17264d; box-shadow: inset 0 0 0 3px var(--line); }
 .kids .kids-dialog .kids-themes button[aria-pressed="true"] { box-shadow: inset 0 0 0 5px #f0a800; }
-.kids-themes button span:not(.hat) { display: grid; grid-template-columns: auto auto; gap: 6px 12px; }
+.kids-themes .prize-badges { display: grid; grid-template-columns: auto auto; gap: 6px 12px; }
 
 body.kids[data-look="pets"] {
   --sky: #fbe8cc; --board: #fffdf8; --ink: #3a2412; --line: #dcb88a;
@@ -129454,11 +129454,11 @@ body.kids.party[data-look="aliens"] {
 .graph-words { min-height: 4.05em; margin-bottom: 10px; font-weight: 600; line-height: 1.35; text-align: center; }
 .graph-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin-top: 12px; }
 .graph-key b { display: inline-block; width: 26px; margin-right: 8px; border-radius: 50%; line-height: 26px; text-align: center; color: #fff; }
-.graph-key b.line-1, .kids.has-graph #kids-tabs button:nth-child(1) b { background: var(--line-1); }
-.graph-key b.line-2, .kids.has-graph #kids-tabs button:nth-child(2) b { background: var(--line-2); }
-.kids.has-graph #kids-tabs button b { color: #fff; box-shadow: 0 0 0 2px #fff; }
-.kids.has-graph #problem-expression-0 { box-shadow: inset 10px 0 0 var(--line-1), 0 6px 0 var(--line); }
-.kids.has-graph #problem-expression-1 { box-shadow: inset 10px 0 0 var(--line-2), 0 6px 0 var(--line); }
+.graph-key b.line-1, .kids.has-graph:not(.has-curve) #kids-tabs button:nth-child(1) b { background: var(--line-1); }
+.graph-key b.line-2, .kids.has-graph:not(.has-curve) #kids-tabs button:nth-child(2) b { background: var(--line-2); }
+.kids.has-graph:not(.has-curve) #kids-tabs button b { color: #fff; box-shadow: 0 0 0 2px #fff; }
+.kids.has-graph:not(.has-curve) #problem-expression-0 { box-shadow: inset 10px 0 0 var(--line-1), 0 6px 0 var(--line); }
+.kids.has-graph:not(.has-curve) #problem-expression-1 { box-shadow: inset 10px 0 0 var(--line-2), 0 6px 0 var(--line); }
 .kids #kids-graph .graph-fold { width: 100%; }
 @media (max-width: 999.98px) { #kids-graph.folded .graph-body { display: none; } #kids-graph .graph-body { margin-top: 12px; } }
 @media (min-width: 1000px) {
@@ -129515,6 +129515,29 @@ body.kids.party[data-look="aliens"] {
 .bar i.on { background: #ffd95a; }
 .kids .kids-bottoms .kids-choices { justify-content: center; margin-bottom: 20px; }
 .kids .kids-bottoms .kids-choices button { min-width: 72px; font-size: 24px; }
+
+/* ---- a square as a curve: kids.js ---- */
+.graph-zero { fill: #ffe89a; }
+.graph-spot.tried circle { stroke-dasharray: none; }
+.curve-key { display: inline-block; width: 26px; height: 6px; margin-right: 8px; border-radius: 3px; vertical-align: middle; background: var(--line-1); }
+
+/* ---- grades on the levels, and themes as prizes: kids.js ---- */
+.kids .kids-levels button { display: flex; flex: 1 1 88px; flex-direction: column; align-items: center; gap: 2px; max-width: 190px; padding: 9px 8px; line-height: 1.2; }
+.kids-levels small { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.kids-themes .locked .prize-badges { filter: grayscale(1); opacity: .45; }
+.kids-themes small { display: grid; justify-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.kids-themes .locked { cursor: not-allowed; }
+.prize-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.prize-dots i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px #b27a00; }
+.prize-dots i.full { background: #ffc531; }
+#kids-prize { position: fixed; z-index: 45; bottom: 18px; left: 50%; display: grid; justify-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 14px 22px; border: 3px solid #f0a800; border-radius: 20px; background: #fff; color: #17264d; font-size: 19px; text-align: center; transform: translateX(-50%); animation: prize-up .4s ease-out; }
+#kids-prize:not(.won) { pointer-events: none; }
+#kids-prize .prize-badges { display: flex; gap: 12px; }
+#kids-prize > div { display: flex; gap: 12px; }
+@keyframes prize-up { from { transform: translate(-50%, 130%); } }
+@media (prefers-reduced-motion: reduce) { #kids-prize { animation: none; } }
+@media print { #kids-prize { display: none; } }
+.kids #kids-prize .ok { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
 </style>
     </head>
     <body>
@@ -129671,6 +129694,7 @@ body.kids.party[data-look="aliens"] {
   const THEMES = {
     party: {
       name: 'Party Hats',
+      needs: 0,
       one: 'hat',
       many: 'hats',
       wrapped: 'wrapped up',
@@ -129689,6 +129713,7 @@ body.kids.party[data-look="aliens"] {
     },
     pets: {
       name: 'Pet Rescue',
+      needs: 5, // problems solved
       one: 'pet',
       many: 'pets',
       wrapped: 'in a carrier',
@@ -129707,6 +129732,7 @@ body.kids.party[data-look="aliens"] {
     },
     aliens: {
       name: 'Space Aliens',
+      needs: 15,
       one: 'alien',
       many: 'aliens',
       wrapped: 'in a spaceship',
@@ -129955,7 +129981,31 @@ body.kids.party[data-look="aliens"] {
       ]
     }
   }
+  const REWROTE = 'Rewrote the equation'
   const FIRST_KIND = 'Like Terms' // the page opens with an easy one of these
+
+  // The U.S. school grades each level fits, going by when the Common Core standards teach
+  // that kind of problem. Squares and the hardest ones are Algebra 1, so about grade 9.
+  const GRADES = {
+    'One Step': { Easy: '6', Medium: '6–7', Hard: '7–8' },
+    'Two Steps': { Easy: '6–7', Medium: '7', Hard: '7–8' },
+    'Like Terms': { Easy: '6–7', Medium: '7–8', Hard: '8–9' },
+    'Both Sides': { Easy: '7–8', Medium: '8', Hard: '8–9' },
+    Parentheses: { Easy: '7–8', Medium: '8', Hard: '8–9' },
+    Fractions: { Easy: '7–8', Medium: '8', Hard: '8–9' },
+    Negatives: { Easy: '7', Medium: '7–8', Hard: '8–9' },
+    Squares: { Easy: '8–9', Medium: '9–10', Hard: '9–11' },
+    Inequalities: { Easy: '7–8', Medium: '8–9', Hard: '9–10' },
+    'Two Equations': { Easy: '8', Medium: '8–9', Hard: '9–10' },
+    Tricky: { Easy: '7–8', Medium: '8', Hard: '9' }
+  }
+  // Random ones come out messier: Easy ones already have fractions for answers, and the top
+  // level is squares, or four equations at once
+  const RANDOM_LEVELS = { Easy: 'Medium', Medium: 'Hard', Hard: 'Challenge' }
+  const RANDOM_GRADES = {
+    Equation: { Easy: '7–8', Medium: '8–9', Hard: '9–11' },
+    'System of Equations': { Easy: '8–9', Medium: '10–11', Hard: '11–12' }
+  }
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
     'A < or > works like an =, but dividing or multiplying by a negative turns it around.',
@@ -129968,11 +130018,12 @@ body.kids.party[data-look="aliens"] {
     'Solved one with a < or >? Then show your answer on the number line.',
     'Letters all gone? Then either nothing works, like 3 = 5, or everything does, like 4 = 4.',
     'Got an x²? Make one side 0, then tap Solve Squares and fill in the formula.',
+    'A square makes a curve. The answers are the spots where the curve is at 0!',
     'A ± means two answers! Crunch down the √, then tap the ± to split it into two equations.',
     'Two equations make two lines. The answer is the spot where they cross!',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
     'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
-    'In Settings you can pick party hats, pets or aliens, or keep Hint on all the time.'
+    'Solve problems to unlock new themes! Pick one in Settings. You can keep Hint on all the time there too.'
   ]
   const NUMBER = 'number'
   const GROUP = 'group'
@@ -129980,6 +130031,9 @@ body.kids.party[data-look="aliens"] {
   let theme = THEMES.party
   let badgeByKind = {}
   let party = false // badges, colors and hints only show while this is on
+  let prizeTimer
+  let solvedCount = 0 // problems solved, which unlocks themes
+  let unlockAll = false // a setting: every theme, no matter how many are solved
   let keepHints = false // a setting: Hint stays on after a move
   let celebrated = false
   let ended = false // no answer, or always true: that message outranks the move's own
@@ -129988,6 +130042,7 @@ body.kids.party[data-look="aliens"] {
   let ghostGrip
   let picked // the equation Swap In takes from
   let graph // the picture of two equations as lines, if this problem has one
+  let curve // or of a square as a curve
   let movedIdx = 0 // which equation the last move was on
   let moveName // what the child is doing right now, for the list of steps
   const libraryHad = {} // problems already given, by kind, for when nothing can be saved
@@ -131522,12 +131577,13 @@ body.kids.party[data-look="aliens"] {
     let step = 1
     for (let i = 0; widest > step * (GRAPH_CELLS - 4); i++) step = [1, 2, 5][i % 3] * 10 ** Math.floor(i / 3)
     const low = ([min, max]) => (Math.round((min + max) / 2 / step) - GRAPH_CELLS / 2) * step
-    return { step, left: low(x), bottom: low(y), span: GRAPH_CELLS * step }
+    const span = GRAPH_CELLS * step
+    return { step, left: low(x), span, stepY: step, bottom: low(y), spanY: span }
   }
 
   const onGraph = (view, { x, y }) => [
     (x - view.left) / view.span * GRAPH_SIZE,
-    GRAPH_SIZE - (y - view.bottom) / view.span * GRAPH_SIZE
+    GRAPH_SIZE - (y - view.bottom) / view.spanY * GRAPH_SIZE
   ]
 
   const numberName = n => pretty(String(Number(n.toFixed(2))))
@@ -131545,17 +131601,18 @@ body.kids.party[data-look="aliens"] {
   }
 
   function graphNames (view, letters) {
-    const { step, left, bottom, span } = view
-    const [zeroX, zeroY] = onGraph(view, { x: 0, y: 0 })
-    const every = Math.max(Math.abs(left), Math.abs(left + span), Math.abs(bottom), Math.abs(bottom + span)) >= 20 ? 2 : 1
+    const { step, left, span, stepY, bottom, spanY } = view
+    const [trueX, zeroY] = onGraph(view, { x: 0, y: 0 })
+    const zeroX = Math.max(38, Math.min(GRAPH_SIZE, trueX)) // the numbers stay on, even if x = 0 doesn't
+    const every = Math.max(Math.abs(left), Math.abs(left + span), Math.abs(bottom), Math.abs(bottom + spanY)) >= 20 ? 2 : 1
     let names = ''
     for (let i = 1; i < GRAPH_CELLS; i++) {
       const at = i / GRAPH_CELLS * GRAPH_SIZE
-      const [x, y] = [left + i * step, bottom + i * step]
-      if (x !== 0 && x / step % every === 0) names += '<text x="' + at + '" y="' + (zeroY + 18) + '">' + numberName(x) + '</text>'
-      if (y !== 0 && y / step % every === 0) names += '<text class="up" x="' + (zeroX - 6) + '" y="' + (GRAPH_SIZE - at + 5) + '">' + numberName(y) + '</text>'
+      const [x, y] = [left + i * step, bottom + i * stepY]
+      if (!isNear(x, 0) && Math.round(x / step) % every === 0) names += '<text x="' + at + '" y="' + (zeroY + 18) + '">' + numberName(x) + '</text>'
+      if (!isNear(y, 0) && Math.round(y / stepY) % every === 0) names += '<text class="up" x="' + (zeroX - 6) + '" y="' + (GRAPH_SIZE - at + 5) + '">' + numberName(y) + '</text>'
     }
-    return '<g class="graph-names">' + names + '<text x="' + (zeroX - 9) + '" y="' + (zeroY + 18) + '">0</text>' +
+    return '<g class="graph-names">' + names + '<text x="' + (zeroX - 9) + '" y="' + (zeroY + (zeroX === trueX ? 18 : 6)) + '">0</text>' +
       '<text class="letter" x="' + (GRAPH_SIZE - 10) + '" y="' + (zeroY - 12) + '">' + letters[0] + '</text>' +
       '<text class="letter" x="' + (zeroX + 14) + '" y="16">' + letters[1] + '</text></g>'
   }
@@ -131595,10 +131652,11 @@ body.kids.party[data-look="aliens"] {
   function graphSpot (view, spot, className, below) {
     if (!spot) return ''
     const [x, y] = onGraph(view, spot)
-    const name = '(' + numberName(spot.x) + ', ' + numberName(spot.y) + ')'
-    const toLeft = x + 20 + name.length * 11 > GRAPH_SIZE
+    const name = spot.name === undefined ? '(' + numberName(spot.x) + ', ' + numberName(spot.y) + ')' : spot.name
+    const toLeft = (spot.toLeft && x > 20 + name.length * 9) || x + 20 + name.length * 9 > GRAPH_SIZE
+    const drop = spot.name === undefined ? 28 : 44 // a named one is on the 0 line: clear its numbers too
     return '<g class="graph-spot ' + className + '"><circle cx="' + x + '" cy="' + y + '" r="9"/>' +
-      '<text style="text-anchor:' + (toLeft ? 'end' : 'start') + '" x="' + (x + (toLeft ? -15 : 15)) + '" y="' + (y < 40 || (below && y < GRAPH_SIZE - 40) ? y + 28 : y - 13) + '">' + name + '</text></g>'
+      '<text style="text-anchor:' + (toLeft ? 'end' : 'start') + '" x="' + (x + (toLeft ? -15 : 15)) + '" y="' + (y < 40 || (below && y < GRAPH_SIZE - drop - 12) ? y + drop : y - 13) + '">' + name + '</text></g>'
   }
 
   const graphPicture = (view, letters, lines, spots) =>
@@ -131619,47 +131677,52 @@ body.kids.party[data-look="aliens"] {
 
   const wide = window.matchMedia('(min-width: 1000px)')
 
+  // A panel with one picture in it. onTap gets where on the paper it was; onKey says whether
+  // it had a use for the key.
+  function graphPanel (picture, label, onTap, onKey) {
+    const panel = $('<div id="kids-graph"><button type="button" class="graph-fold"></button>' +
+      '<div class="graph-body"><div class="graph-words" role="status"></div>' + picture + '<div class="graph-key"></div></div></div>')
+    panel.find('svg').attr({ tabindex: 0, 'aria-label': label })
+      .on('click', event => {
+        const box = event.currentTarget.getBoundingClientRect()
+        const { view } = graph || curve
+        onTap(view.left + (event.clientX - box.left) / box.width * view.span,
+          view.bottom + (box.bottom - event.clientY) / box.height * view.spanY)
+      })
+      .on('keydown', event => { if (onKey(event.key)) event.preventDefault() })
+    panel.find('.graph-fold').on('click', () => foldGraph(!panel.is('.folded')))
+    return panel
+  }
+
   function addGraph () {
     graph = readGraph(probWorkArea.problem)
     $('body').toggleClass('has-graph', graph !== null)
     if (!graph) return
-    const panel = graph.panel = $('<div id="kids-graph"><button type="button" class="graph-fold" aria-expanded="false">See the Lines</button>' +
-      '<div class="graph-body"><div class="graph-words" role="status"></div>' +
-      graphPicture(graph.view, graph.letters, graph.lines, '') + '<div class="graph-key"></div></div></div>')
-    panel.find('svg').attr({ tabindex: 0, 'aria-label': 'Each equation as a line. Use the arrow keys to move your spot.' })
-      .on('click', event => {
-        const box = event.currentTarget.getBoundingClientRect()
-        const { view } = graph
-        tapGraph({
-          x: view.left + (event.clientX - box.left) / box.width * view.span,
-          y: view.bottom + (box.bottom - event.clientY) / box.height * view.span
-        })
-      })
-      .on('keydown', event => {
-        const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key]
-        if (!way) return
-        event.preventDefault()
-        const { x, y } = graph.tried || graph.guess || { x: 0, y: 0 }
-        tapGraph({ x: x + way[0] * graphSnap(), y: y + way[1] * graphSnap() })
-      })
-    panel.find('.graph-fold').on('click', () => foldGraph(!panel.is('.folded')))
+    graph.panel = graphPanel(graphPicture(graph.view, graph.letters, graph.lines, ''), 'Each equation as a line. Use the arrow keys to move your spot.', (x, y) => tapGraph({ x, y }), key => {
+      const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[key]
+      if (!way) return false
+      const { x, y } = graph.tried || graph.guess || { x: 0, y: 0 }
+      tapGraph({ x: x + way[0] * graphSnap(), y: y + way[1] * graphSnap() })
+      return true
+    })
     foldGraph(true)
     placeGraph()
     sayGraph('Each equation is a line. Where do they cross? Tap the spot!')
     showGraphKey()
   }
 
-  const sayGraph = text => graph.panel.find('.graph-words').text(text)
+  const sayGraph = text => (graph || curve).panel.find('.graph-words').text(text.replace(/ = /g, '\u00a0=\u00a0'))
 
   // Only narrow screens fold it: on a wide one it sits beside the equations
   function foldGraph (folded) {
-    graph.panel.toggleClass('folded', folded).find('.graph-fold').text(folded ? 'See the Lines' : 'Hide the Lines').attr('aria-expanded', String(!folded))
+    (graph || curve).panel.toggleClass('folded', folded).find('.graph-fold').text((folded ? 'See the ' : 'Hide the ') + (graph ? 'Lines' : 'Curve')).attr('aria-expanded', String(!folded))
   }
 
   function placeGraph () {
-    if (!graph) return
-    if (wide.matches) graph.panel.appendTo('#problem-working-area')
-    else graph.panel.appendTo($('.problem-display-table > tbody > tr').eq(phone.matches ? activeTab : 0))
+    if (!graph && !curve) return
+    const { panel } = graph || curve
+    if (wide.matches) panel.appendTo('#problem-working-area')
+    else panel.appendTo($('.problem-display-table > tbody > tr').eq(phone.matches ? activeTab : 0))
   }
 
   function showGraphKey () {
@@ -131786,6 +131849,263 @@ body.kids.party[data-look="aliens"] {
     drawSpots()
   }
 
+  // ---------- a square as a curve that crosses 0 ----------
+
+  const heightAt = ({ a, b, c }, x) => (a * x + b) * x + c
+
+  // Where the curve crosses 0: two places, one if it only touches, or none
+  function rootsOf ({ a, b, c }) {
+    const inside = b * b - 4 * a * c
+    if (Math.abs(inside) < 1e-9 * Math.max(1, b * b)) return [-b / (2 * a) + 0]
+    if (inside < 0) return []
+    return [-1, 1].map(way => (-b + way * Math.sqrt(inside)) / (2 * a) + 0).sort((one, two) => one - two)
+  }
+
+  // Graph paper with every crossing and the turn of the curve on it. The squares can stand
+  // for different amounts across and up: x^2 - 900 goes down a long way.
+  function curveView (quadratic) {
+    const { a, b } = quadratic
+    const roots = rootsOf(quadratic)
+    const turn = -b / (2 * a)
+    const [low, high] = roots.length > 0 ? [roots[0], roots[roots.length - 1]] : [turn, turn]
+    const nice = i => [1, 2, 5][(i % 3 + 3) % 3] * 10 ** Math.floor(i / 3)
+    let i = 0
+    while (high - low > nice(i) * 7) i++
+    while (roots.length === 2 && high - low < nice(i) * 0.99 && i > -9) i--
+    const step = nice(i)
+    // keep 0 on the paper if there's room for it
+    const [from, to] = Math.max(high, 0) - Math.min(low, 0) <= step * 8 ? [Math.min(low, 0), Math.max(high, 0)] : [low, high]
+    const left = (Math.round((from + to) / 2 / step) - GRAPH_CELLS / 2) * step
+
+    const deep = Math.abs(heightAt(quadratic, turn))
+    let j = -6
+    while (Math.max(deep, Math.abs(a) * step * step * 4) > nice(j) * 5) j++
+    const stepY = nice(j)
+    const crosses = roots.length > 0
+    const past = crosses ? Math.ceil(deep / stepY - 1e-9) + 2 : 2 // squares on the turn's side of 0
+    const bottom = -(a > 0 ? past : GRAPH_CELLS - past) * stepY
+    return { step, left, span: GRAPH_CELLS * step, stepY, bottom, spanY: GRAPH_CELLS * stepY }
+  }
+
+  function curvePath (view, quadratic) {
+    const [x1, x2] = [view.left, view.left + view.span]
+    const y1 = heightAt(quadratic, x1)
+    const bend = { x: (x1 + x2) / 2, y: y1 + (2 * quadratic.a * x1 + quadratic.b) * (x2 - x1) / 2 }
+    const at = point => onGraph(view, point).map(n => Number(n.toFixed(2))).join(' ')
+    return '<g class="graph-line line-1"><path d="M' + at({ x: x1, y: y1 }) + 'Q' + at(bend) + ' ' + at({ x: x2, y: heightAt(quadratic, x2) }) + '"/></g>'
+  }
+
+  const curveLines = ({ view, letter }, quadratic) => curvePath(view, quadratic) + graphNames(view, [letter, ''])
+
+  function curvePicture (curve, quadratic, spots) {
+    const [, zero] = onGraph(curve.view, { x: 0, y: 0 })
+    return '<svg class="graph-paper" viewBox="0 0 ' + GRAPH_SIZE + ' ' + GRAPH_SIZE + '" role="img" aria-label="The equation as a curve">' +
+      '<rect class="graph-zero" x="0" y="' + (zero - 8) + '" width="' + GRAPH_SIZE + '" height="16"/>' + graphPaper(curve.view) +
+      '<g class="graph-lines">' + curveLines(curve, quadratic) + '</g><g class="graph-spots">' + spots + '</g></svg>'
+  }
+
+  // What there is to draw, or null unless it's one equation with a square in it
+  function readCurve (problem) {
+    if (problem.originalProblems.length > 1) return null
+    const start = curveOf(problem.originalProblems[0])
+    if (!start) return null
+    const { step } = curveView(start)
+    return {
+      problem,
+      letter: problem.getVariables()[0],
+      start,
+      now: start,
+      roots: rootsOf(start),
+      view: curveView(start),
+      snap: step <= 2 ? step / 2 : step / 5,
+      guesses: [],
+      found: [],
+      texts: problem.currentProblemsState.map(String)
+    }
+  }
+
+  function curveOf (eq) {
+    try {
+      const quadratic = quadraticOf(eq)
+      return quadratic && [quadratic.a, quadratic.b, quadratic.c].every(Number.isFinite) ? quadratic : null
+    } catch (e) { // there's a ± in it, or it divides by 0
+      return null
+    }
+  }
+
+  function addCurve () {
+    const { problem } = probWorkArea
+    if (!curve || curve.problem !== problem) curve = readCurve(problem)
+    $('body').toggleClass('has-curve', curve !== null)
+    if (!curve) return
+    $('body').addClass('has-graph')
+    if (curve.panel) { // the same problem, drawn again because of a split
+      placeGraph()
+      return
+    }
+    curve.panel = graphPanel(curvePicture(curve, curve.start, ''), 'The equation as a curve. Use the left and right arrow keys to move your spot, and Enter to add another.', x => tapCurve(x), key => {
+      const { guesses, tried, snap, view, done } = curve
+      const last = done ? tried : guesses[guesses.length - 1]
+      const middle = Math.round((view.left + view.span / 2) / snap) * snap
+      const way = { ArrowLeft: -1, ArrowRight: 1 }[key]
+      if (key === 'Enter') tapCurve(middle)
+      else if (!way) return false
+      else {
+        if (!done && last !== undefined) guesses.pop()
+        tapCurve(last === undefined ? middle : last + way * snap)
+      }
+      return true
+    })
+    foldGraph(true)
+    placeGraph()
+    sayGraph('This curve shows how far apart the two sides are. They’re equal where it’s at 0! Tap every spot where that happens.')
+    showCurveKey()
+  }
+
+  const showCurveKey = () => curve.panel.find('.graph-key').empty().append(
+    $('<span></span>').text('left side − right side of ' + spacedText(curve.keyText || curve.texts[0]).replace(/ /g, '\u00a0')).prepend('<i class="curve-key"></i>'))
+
+  const listOf = values => values.map(x => curve.letter + ' = ' + numberName(x)).join(' and ')
+
+  function tapCurve (x) {
+    const { view, snap, guesses, start, letter } = curve
+    x = Number((Math.min(view.left + view.span, Math.max(view.left, Math.round(x / snap) * snap))).toFixed(6)) + 0
+    if (curve.done) {
+      // a tap near a crossing that isn't on a mark means the crossing
+      const root = curve.roots.find(root => Math.abs(root - x) < snap * 0.75)
+      curve.tried = x = root === undefined ? x : root
+      const height = root === undefined ? heightAt(start, x) : 0
+      sayGraph('When ' + letter + ' is ' + numberName(x) + ', the two sides are ' + (height === 0
+        ? 'equal. It works!'
+        : numberName(Math.abs(height)) + ' apart, so it’s not an answer.'))
+    } else {
+      const old = guesses.findIndex(guess => isNear(guess, x))
+      if (old >= 0) guesses.splice(old, 1) // a second tap takes it back
+      else guesses.push(x)
+      if (guesses.length > 2) guesses.shift() // a curve like this never has three
+      guesses.sort((one, two) => one - two)
+      sayGraph(guesses.length > 0 ? listOf(guesses) + '? Solve the equation to find out!' : 'Tap every spot where the curve is at 0.')
+    }
+    drawCurveSpots()
+  }
+
+  // Their guesses, the answers found so far, and the spot they're trying out
+  function curveSpots ({ view, start, guesses, found, tried, done, letter, roots }) {
+    const spot = (x, className, name, toLeft) => graphSpot(view, { x, y: heightAt(start, x), name, toLeft }, className, start.a > 0)
+    const isFound = x => found.some(other => isNear(other, x))
+    const place = x => { // guesses go on the 0 line, wherever the curve is
+      const [cx, cy] = onGraph(view, { x, y: 0 })
+      return '<g class="graph-spot guess"><circle cx="' + cx + '" cy="' + cy + '" r="9"/></g>'
+    }
+    return guesses.filter(x => !isFound(x)).map(place).join('') +
+      (done && tried !== undefined && !isFound(tried) ? spot(tried, 'tried', '') : '') +
+      found.map(x => spot(x, 'answer', letter + ' = ' + (curve.names[x] || numberName(x)), roots.length > 1 && isNear(x, roots[0]))).join('')
+  }
+
+  const drawCurveSpots = () => curve.panel.find('.graph-spots').html(curveSpots(curve))
+
+  // 'same', 'stretched' (it still crosses 0 in the same places) or 'moved'
+  function curveChange (before, after) {
+    const times = after.a / before.a
+    const near = (one, two) => Math.abs(one - two) < 1e-6 * Math.max(1, Math.abs(one), Math.abs(before.a), Math.abs(before.c))
+    if (!near(before.b * times, after.b) || !near(before.c * times, after.c)) return 'moved'
+    return near(times, 1) ? 'same' : 'stretched'
+  }
+
+  function curveNews (before, after, start) {
+    const change = curveChange(before, after)
+    if (change === 'same') return 'Same curve! The equation looks different, but its two sides are just as far apart.'
+    if (curveChange(start, after) === 'moved') return 'That’s a different curve now, and it’s at 0 in different spots!'
+    if (change === 'moved') return 'The curve is back to being at 0 in the right spots!'
+    return after.a / before.a < 0
+      ? 'The curve flipped over, but it’s still at 0 in the same spots!'
+      : 'The curve got ' + (Math.abs(after.a) < Math.abs(before.a) ? 'flatter' : 'steeper') + ', but it’s still at 0 in the same spots!'
+  }
+
+  function bendCurve (from, to) {
+    const { panel } = curve
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const started = performance.now()
+    const frame = now => {
+      if (!curve || curve.panel !== panel || curve.now !== to) return // something newer is being drawn
+      const done = calm ? 1 : Math.min(1, Math.max(0, (now - started) / 900))
+      const ease = done * done * (3 - 2 * done)
+      const mix = key => from[key] + (to[key] - from[key]) * ease
+      panel.find('.graph-lines').html(curveLines(curve, { a: mix('a'), b: mix('b'), c: mix('c') }))
+      if (done < 1) window.requestAnimationFrame(frame)
+    }
+    frame(started)
+  }
+
+  // 3 for x = 3, once it's as simple as it gets
+  function foundValue (eq) {
+    const rule = asRule(eq)
+    if (!rule || plusMinuses(eq).length > 0 || lettersIn(eq).length > 1 || !isFinished(eq)) return null
+    const value = Number(math.evaluate(rule.value))
+    return Number.isFinite(value) ? { value, name: pretty(rule.value) } : null
+  }
+
+  // After every move: the curve as the equation is now, and the answers found so far
+  function updateCurve (solved, end) {
+    if (!curve || curve.problem !== probWorkArea.problem) return
+    const { problem, start, roots, letter, guesses } = curve
+    const eqs = problem.currentProblemsState
+    const texts = eqs.map(String)
+    const isNew = texts.join() !== curve.texts.join()
+    const joined = eqs.length < curve.texts.length
+    const changed = texts.length === curve.texts.length ? texts.findIndex((text, i) => text !== curve.texts[i]) : -1
+    curve.texts = texts
+    const before = curve.now
+    const after = eqs.length === 1 ? curveOf(eqs[0]) : null
+    if (after) {
+      curve.keyText = texts[0]
+      curve.now = after
+      if (curveChange(before, after) !== 'same') bendCurve(before, after)
+    }
+    if ((solved || end) && curve.now !== start) { // they can try spots on the one they started with
+      const now = curve.now
+      curve.now = start
+      curve.keyText = problem.originalProblems[0].toString()
+      bendCurve(now, start)
+    }
+    showCurveKey()
+
+    const values = eqs.map(foundValue)
+    const onCurve = ({ value }) => roots.some(root => Math.abs(root - value) < 1e-6 * Math.max(1, Math.abs(root)))
+    curve.names = {}
+    curve.found = []
+    for (const answer of values) {
+      if (!answer || !onCurve(answer) || curve.found.some(x => isNear(x, answer.value))) continue
+      curve.found.push(answer.value)
+      curve.names[answer.value] = answer.name
+    }
+    const wasDone = curve.done
+    curve.done = Boolean(solved || end)
+    if (!curve.done) curve.tried = undefined
+    if (solved && curve.found.length === 0) curve.found = roots.slice() // a ± with a √ that never comes out even
+
+    if (end) {
+      sayGraph(start.a > 0
+        ? 'This curve never comes down to 0, so the two sides are never equal. No answer!'
+        : 'This curve never gets up to 0, so the two sides are never equal. No answer!')
+    } else if (solved) {
+      const where = roots.length > 1
+        ? 'The curve is at 0 in two spots: ' + curve.found.map(x => letter + ' = ' + (curve.names[x] || 'about ' + numberName(x))).join(' and ') + '.'
+        : 'The curve just touches 0 at ' + letter + ' = ' + (curve.names[curve.found[0]] || numberName(curve.found[0])) + ', so there’s only one answer.'
+      const right = guesses.length === roots.length && roots.every(root => guesses.some(guess => Math.abs(guess - root) <= curve.snap / 2 + 1e-9))
+      sayGraph((right ? 'You spotted ' + (roots.length > 1 ? 'them both' : 'it') + '! ' : '') + where + (guesses.length > 0 ? '' : ' Tap any other spot to try it!'))
+    } else if (isNew) {
+      const moved = values[changed]
+      if (after) sayGraph(curveNews(before, after, start))
+      else if (joined) sayGraph('Back to one equation for both spots.')
+      else if (changed < 0) sayGraph('Two equations, two spots! Each one finds one of the places where the curve is at 0.')
+      else if (moved) sayGraph(letter + ' = ' + moved.name + (onCurve(moved) ? ' is a spot where the curve is at 0!' : ' isn’t a spot where the curve is at 0. Something went wrong on the way!'))
+      else if (plusMinuses(eqs[0]).length > 0) sayGraph('The formula finds the spots where the curve is at 0. Keep crunching to see where they are!')
+    }
+    if (curve.done && !wasDone) foldGraph(false)
+    drawCurveSpots()
+  }
+
   // ---------- in-page dialogs (browser popups are blocked in many previews) ----------
 
   function openDialog (message, startText, onAnswer) {
@@ -131868,7 +132188,7 @@ body.kids.party[data-look="aliens"] {
           action.callback = () => solveSquares(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
           action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text =>
-            doing('Rewrote the equation', () => eq.userEdit(text)))
+            doing(REWROTE, () => eq.userEdit(text)))
         }
       }
     }
@@ -132498,16 +132818,20 @@ body.kids.party[data-look="aliens"] {
       const ends = showDeadEnds()
       showNumberLines(solved)
       showAnswerDots(solved)
-      updateGraph(solved, graph && this.currentProblemsState.map(eq => deadEnd(this, eq)).find(Boolean))
+      const end = this.currentProblemsState.map(eq => deadEnd(this, eq)).find(Boolean)
+      updateGraph(solved, end)
+      updateCurve(solved, end)
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
+        earnPrize()
       } else if (!solved) {
         if (ends) {
           say(ends)
           if (!ended) { // spotting that there's no single answer is solving it
             probWorkArea.finishProblem()
             rainBadges()
+            earnPrize()
           }
         } else if (celebrated || ended) hideBubble() // undone, so what it said no longer fits
         if (celebrated) $('#kids-solved').text('')
@@ -132519,8 +132843,10 @@ body.kids.party[data-look="aliens"] {
       badgeByKind = {}
       celebrated = ended = false
       graph = undefined // that was the last problem's
+      if (curve && curve.problem === this) curve.panel.detach() // a split: it's still the same curve
+      else curve = undefined
       $('#kids-solved').text('')
-      $('.hat-party').remove() // still falling for the last problem
+      $('.hat-party, #kids-prize').remove() // still there from the last problem
       hideBubble()
       original.apply(this, arguments)
       afterDraw()
@@ -132571,6 +132897,7 @@ body.kids.party[data-look="aliens"] {
     labelButtons()
     replaceActions()
     addGraph()
+    addCurve()
     showSplit()
     decorate()
     addTabs()
@@ -132589,9 +132916,86 @@ body.kids.party[data-look="aliens"] {
     $('#kids-labels').attr('aria-expanded', String(on)).text(on ? 'Shrink Buttons' : 'Show Button Names')
   }
 
-  // An unknown or missing name gives the party hats
+  // ---------- themes as prizes ----------
+
+  const isUnlocked = key => unlockAll || solvedCount >= THEMES[key].needs
+
+  const countLeft = key => THEMES[key].needs - solvedCount
+
+  function readPrizes () {
+    unlockAll = remember('ALGEBRA_UNLOCK_ALL') === 'on'
+    const saved = parseInt(remember('ALGEBRA_SOLVED'), 10)
+    if (saved >= 0) solvedCount = saved
+    else {
+      // From before there were prizes: count what Stats has, and keep the theme they picked
+      const picked = THEMES[remember('ALGEBRA_THEME')] || THEMES.party
+      solvedCount = Math.max(probWorkArea.statisticsLog.countSuccesses(), picked.needs)
+      remember('ALGEBRA_SOLVED', solvedCount)
+    }
+  }
+
+  // Each problem counts once, and only if there was more to it than typing in the answer
+  function earnPrize () {
+    const { problem } = probWorkArea
+    const isMove = what => what && what !== REWROTE
+    if (problem.kidsCounted || !(isMove(moveName) || stepsOf(problem).some(step => !step.undone && isMove(step.what)))) return
+    problem.kidsCounted = true
+    const before = Object.keys(THEMES).filter(isUnlocked)
+    solvedCount++
+    remember('ALGEBRA_SOLVED', solvedCount)
+    const won = Object.keys(THEMES).find(key => isUnlocked(key) && !before.includes(key))
+    if (won) showPrize(won)
+    else showProgress()
+  }
+
+  const badgeRow = key => ['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join('')
+
+  // One dot for each problem between the last prize and this one
+  function prizeDots (key) {
+    const start = Math.max(...Object.values(THEMES).map(({ needs }) => needs).filter(needs => needs < THEMES[key].needs))
+    return $('<span class="prize-dots" aria-hidden="true"></span>').append(
+      Array.from({ length: THEMES[key].needs - start }, (_, i) => $('<i></i>').toggleClass('full', i < solvedCount - start)))
+  }
+
+  const nextPrize = () => Object.keys(THEMES).find(key => !isUnlocked(key))
+
+  function prizeBox () {
+    clearTimeout(prizeTimer)
+    $('#kids-prize').remove()
+    return $('<div id="kids-prize" role="status"></div>').appendTo('body')
+  }
+
+  function showProgress () {
+    const key = nextPrize()
+    if (!key) return
+    const words = countLeft(key) === 1 ? 'One more to unlock ' : countLeft(key) + ' more to unlock '
+    prizeBox().append($('<b></b>').text(words + THEMES[key].name + '!'), prizeDots(key))
+    prizeTimer = setTimeout(() => $('#kids-prize').remove(), 6000)
+  }
+
+  function showPrize (key) {
+    const box = prizeBox().addClass('won').append(
+      $('<span class="prize-badges" aria-hidden="true"></span>').html(badgeRow(key)),
+      $('<b></b>').text('You unlocked a new theme: ' + THEMES[key].name + '!'))
+    const button = (text, className, then) => $('<button type="button"></button>').addClass(className).text(text)
+      .on('click', () => {
+        box.remove()
+        then()
+      })
+    box.append($('<div></div>').append(button('Try It', 'ok', () => pickTheme(key)), button('Later', 'cancel', () => {})))
+  }
+
+  function pickTheme (key) {
+    setTheme(key)
+    remember('ALGEBRA_THEME', key)
+    decorate()
+    if (party) sayHint()
+    else if (!ended) hideBubble() // it may be in the old theme's words
+  }
+
+  // An unknown, missing or locked name gives the party hats
   function setTheme (key) {
-    if (!Object.keys(THEMES).includes(key)) key = 'party'
+    if (!Object.keys(THEMES).includes(key) || !isUnlocked(key)) key = 'party'
     theme = THEMES[key]
     $('body').attr('data-look', key)
     $('#kids-party .theme-icon').html(badgeHtml('pink'))
@@ -132600,20 +133004,20 @@ body.kids.party[data-look="aliens"] {
   function openSettings () {
     const choices = $('<div class="kids-themes" role="group" aria-label="Theme"></div>')
     const showChosen = () => choices.children().each(function () {
-      $(this).attr('aria-pressed', String(THEMES[this.dataset.key] === theme))
+      const { key } = this.dataset
+      const locked = !isUnlocked(key)
+      $(this).attr({ 'aria-pressed': String(THEMES[key] === theme), 'aria-disabled': String(locked) }).toggleClass('locked', locked)
+        .children('small').remove()
+      if (locked) $(this).append($('<small></small>').text('🔒 Solve ' + countLeft(key) + ' more').append(key === nextPrize() ? prizeDots(key) : ''))
     })
     for (const key in THEMES) {
-      $('<button type="button"><span></span><b></b></button>').attr('data-key', key).appendTo(choices)
+      const card = $('<button type="button"><span class="prize-badges"></span><b></b></button>').attr('data-key', key).appendTo(choices)
         .on('click', () => {
-          setTheme(key)
-          remember('ALGEBRA_THEME', key)
-          decorate()
+          if (!isUnlocked(key)) return animateTile(card, 'nope')
+          pickTheme(key)
           showChosen()
-          if (party) sayHint()
-          else if (!ended) hideBubble() // it may be in the old theme's words
         })
-        .find('b').text(THEMES[key].name)
-        .prev().html(['pink', 'green', 'teal', 'wrapped'].map(badge => badgeHtml(badge, THEMES[key])).join(''))
+      card.children('b').text(THEMES[key].name).prev().html(badgeRow(key))
     }
     showChosen()
     const keep = $('<label class="kids-switch"><input type="checkbox" role="switch"><span>Keep Hint on after every move</span></label>')
@@ -132622,8 +133026,15 @@ body.kids.party[data-look="aliens"] {
       remember('ALGEBRA_KEEP_HINTS', keepHints ? 'on' : 'off')
       setParty(keepHints)
     })
+    const all = $('<label class="kids-switch"><input type="checkbox" role="switch"><span>Unlock every theme now</span></label>')
+    all.find('input').prop('checked', unlockAll).on('change', function () {
+      unlockAll = this.checked
+      remember('ALGEBRA_UNLOCK_ALL', unlockAll ? 'on' : 'off')
+      if (!Object.keys(THEMES).some(key => THEMES[key] === theme && isUnlocked(key))) pickTheme('party')
+      showChosen()
+    })
     const dialog = openDialog('Pick a theme').addClass('settings-dialog').attr('aria-label', 'Settings')
-    dialog.children('p').after(choices, keep)
+    dialog.children('p').after(choices, keep, all)
     choices.children('[aria-pressed="true"]').trigger('focus')
   }
 
@@ -132639,6 +133050,7 @@ body.kids.party[data-look="aliens"] {
       '<div id="kids-bubble" role="status"></div><div id="kids-solved" role="status"></div>')
     $('#kids-party').on('click', () => setParty(!party))
     $('#kids-settings').on('click', openSettings)
+    readPrizes()
     setTheme(remember('ALGEBRA_THEME'))
     $('#kids-labels').on('click', () => {
       const on = $('body').hasClass('icons-only')
@@ -132731,7 +133143,20 @@ body.kids.party[data-look="aliens"] {
   const mathOf = text => $('<span class="step-math"></span>')
     .html(guis.surroundTex(new expression.Expression(text).toTex()))
 
-  // The lines after each step that turned one: { lines, news } by step
+  // The curve after each step that changed it: { picture, news } by step
+  function stepCurves (steps) {
+    const pictures = new Map()
+    let now = curve.start
+    for (const step of steps.filter(step => !step.undone && !step.split && !step.half)) {
+      const after = curveOf(new expression.Expression(step.after))
+      if (!after || curveChange(now, after) === 'same') continue
+      pictures.set(step, { picture: curvePicture(curve, after, ''), news: curveNews(now, after, curve.start) })
+      now = after
+    }
+    return pictures
+  }
+
+  // The lines after each step that turned one: { picture, news } by step
   function stepGraphs (problem, steps) {
     const graphs = new Map()
     let lines = graph.start
@@ -132741,14 +133166,14 @@ body.kids.party[data-look="aliens"] {
       if (!line || sameLine(line, lines[eqIdx])) continue
       const news = lineNews('Equation ' + (eqIdx + 1), lines[eqIdx], line, graph)
       lines = lines.map((old, i) => i === eqIdx ? line : old)
-      graphs.set(step, { lines, news })
+      graphs.set(step, { picture: graphPicture(graph.view, graph.letters, lines, ''), news })
     }
     return graphs
   }
 
   // A picture for the steps page, with a few words under it
-  const stepPicture = (lines, spots, words) => $('<figure class="step-picture"></figure>')
-    .append(graphPicture(graph.view, graph.letters, lines, spots), $('<figcaption></figcaption>').text(words))
+  const stepPicture = (picture, words) => $('<figure class="step-picture"></figure>')
+    .append(picture, $('<figcaption></figcaption>').text(words))
 
   function openSteps () {
     const problem = probWorkArea.problem
@@ -132769,10 +133194,15 @@ body.kids.party[data-look="aliens"] {
     page.find('.date').text(new Date().toLocaleDateString())
     problem.originalProblems.forEach((eq, i) =>
       $('<div class="step-start"></div>').append(which(i), mathOf(eq.toString())).appendTo(page.find('.steps-start')))
-    const graphs = graph ? stepGraphs(problem, steps) : new Map()
+    const graphs = graph ? stepGraphs(problem, steps) : curve ? stepCurves(steps) : new Map()
+    if (curve) {
+      const { guesses } = curve
+      stepPicture(curvePicture(curve, curve.start, curveSpots({ ...curve, found: [], done: false })),
+        guesses.length > 0 ? 'My guess: it’s at 0 when ' + listOf(guesses) + '.' : 'How far apart the two sides are.').appendTo(page.find('.steps-start'))
+    }
     if (graph) {
       const { guess, view } = graph
-      stepPicture(graph.start, graphSpot(view, guess, 'guess'), guess ? 'My guess: they cross at ' + spotInWords(guess) + '.' : 'Each equation is a line.')
+      stepPicture(graphPicture(view, graph.letters, graph.start, graphSpot(view, guess, 'guess')), guess ? 'My guess: they cross at ' + spotInWords(guess) + '.' : 'Each equation is a line.')
         .appendTo(page.find('.steps-start'))
     }
 
@@ -132784,7 +133214,7 @@ body.kids.party[data-look="aliens"] {
         .append($('<div class="step-what"></div>').append(which(eqIdx, half), $('<span></span>').text(what),
           undone ? '<em>I took this one back</em>' : null), Array.isArray(after) ? $('<div class="step-both"></div>').append(after.map(mathOf)) : mathOf(after),
         // the finished picture comes right after the last step
-        turned && !(graph.done && step === steps[steps.length - 1]) ? stepPicture(turned.lines, '', turned.news) : null)
+        turned && !(graph && graph.done && step === steps[steps.length - 1]) ? stepPicture(turned.picture, turned.news) : null)
         .appendTo(list)
     }
 
@@ -132810,8 +133240,13 @@ body.kids.party[data-look="aliens"] {
       end.append($('<h2></h2>').text(showDeadEnds() ? 'Solved!' : 'Not finished yet'))
       if (showDeadEnds()) end.append($('<p></p>').text(showDeadEnds().replace(' You figured it out!', '')))
     }
+    if (curve && curve.done) {
+      stepPicture(curvePicture(curve, curve.start, curveSpots({ ...curve, tried: undefined })), curve.roots.length === 0
+        ? 'The curve is never at 0.'
+        : 'The curve is at 0 when ' + curve.found.map(x => curve.letter + ' = ' + (curve.names[x] || 'about ' + numberName(x))).join(' and ') + '.').appendTo(end)
+    }
     if (graph && graph.done) {
-      stepPicture(graph.lines, graphSpots({ ...graph, tried: null }), graph.spot
+      stepPicture(graphPicture(graph.view, graph.letters, graph.lines, graphSpots({ ...graph, tried: null })), graph.spot
         ? 'The lines cross at ' + spotInWords(graph.spot) + '.'
         : crossing(...graph.start) === null && sameLine(...graph.start) ? 'Both equations make the very same line.' : 'The lines never cross.').appendTo(end)
     }
@@ -132863,14 +133298,14 @@ body.kids.party[data-look="aliens"] {
     control = $(control).addClass('kids-hidden')
     const choices = $('<div class="kids-choices" role="group"></div>').attr('aria-label', title)
     values.forEach(value => {
-      $('<button type="button"></button>').text(value).appendTo(choices)
+      $('<button type="button"></button>').attr('data-value', value).text(value).appendTo(choices)
         .on('click', () => {
           control.val(value).trigger('change')
           showChosen()
         })
     })
     const showChosen = () => choices.children().each(function () {
-      $(this).attr('aria-pressed', String(this.textContent === String(control.val())))
+      $(this).attr('aria-pressed', String(this.dataset.value === String(control.val())))
     })
     // a sibling of the label, not inside it, so tapping the title can't press a button
     control.closest('label').wrap('<div class="kids-field"></div>').after(choices)
@@ -132953,6 +133388,23 @@ body.kids.party[data-look="aliens"] {
     const kind = addSelect('kids-library', 'What Kind', Object.keys(LIBRARY)).val(FIRST_KIND)
     const source = addSelect('kids-source', 'Problems From', ['Library', 'Random', 'My Own'])
     source.on('change', () => probWorkArea.updateNewProblemForm())
+    const showLevels = () => {
+      const isRandom = source.val() === 'Random'
+      const grades = isRandom ? RANDOM_GRADES[type.val()] : GRADES[kind.val()]
+      $('#selectDifficulty + .kids-choices').addClass('kids-levels').children().each(function () {
+        const level = this.dataset.value
+        $(this).empty().append($('<b></b>').text(isRandom ? RANDOM_LEVELS[level] : level),
+          grades ? $('<small></small>').text((/–/.test(grades[level]) ? 'Grades ' : 'Grade ') + grades[level]) : '')
+      })
+    }
+    kind.add(type).on('change', showLevels)
+
+    // Stats names these by where they came from. The library gives its own a name already.
+    wrap(probWorkArea, 'setupForNewProblem', original => function (problem) {
+      if (source.val() === 'Random') problem.difficulty = 'Random (' + RANDOM_LEVELS[problem.difficulty] + ')'
+      if (source.val() === 'My Own') problem.difficulty = 'My Own'
+      return original.apply(this, arguments)
+    })
 
     // capture phase: runs ahead of the bundle's handler, which knows nothing of the library
     $('#startProblem')[0].addEventListener('click', event => {
@@ -132993,6 +133445,7 @@ body.kids.party[data-look="aliens"] {
         $(this).toggleClass('off', $(this).children('label')[0].style.display === 'none')
       })
       showChosen.forEach(show => show())
+      showLevels()
       $('.manual-entry-texts').each(function (i) {
         $(this).attr({ placeholder: '2*x + 3 = 7', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Equation ' + (i + 1) })
         if (typed[i]) this.value = typed[i] // the bundle makes new boxes when the number changes
