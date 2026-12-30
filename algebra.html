@@ -2392,11 +2392,6 @@ class ProblemWorkingArea {
     $('#about').off('click').on('click', function () {
       window.alert(ALGEBRA_ABOUT)
     })
-    /*
-    $('#audit').off('click').on('click', function () {
-      window.alert(theThis.problem.collateAuditLogs())
-    })
-    */
     $('#cancelProblem').off('click').on('click', function () {
       theThis.enteringData = false
       theThis.updateNewProblemForm()
@@ -129331,15 +129326,64 @@ body.kids.party[data-look="aliens"] {
 
 .kids-switch { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; font-weight: 600; cursor: pointer; }
 .kids .kids-switch input { flex: none; }
+
+/* ---- a page of every step, to print: kids.js ---- */
+.kids.showing-steps > :not(#kids-steps) { display: none !important; }
+#kids-steps { max-width: 860px; margin: 0 auto; }
+#kids-steps .steps-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 24px; }
+.kids #kids-steps .print { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
+#kids-steps .steps-bar label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+#kids-steps .steps-bar input { width: 24px; height: 24px; margin: 0; }
+#kids-steps h1 { margin: 0 0 10px; font-size: 32px; outline: 0; }
+#kids-steps h2 { margin: 0 0 8px; font-size: 20px; }
+#kids-steps .steps-who { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px; margin-bottom: 20px; }
+#kids-steps .steps-who i { display: inline-block; width: 200px; border-bottom: 2px solid currentColor; }
+#kids-steps :is(section, li) { border-radius: 16px; background: var(--board); color: var(--ink); }
+#kids-steps section { padding: 16px 20px; }
+#kids-steps section > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+#kids-steps section p { margin: 6px 0 0; }
+#kids-steps ol { margin: 12px 0; padding: 0; list-style: none; counter-reset: step; }
+#kids-steps li { counter-increment: step; display: grid; grid-template-columns: 34px 5fr 7fr; align-items: center; gap: 4px 14px; margin-bottom: 8px; padding: 12px 20px; }
+#kids-steps li::before { content: counter(step); font-weight: 600; font-size: 20px; }
+#kids-steps li.undone { display: none; counter-increment: none; }
+#kids-steps.with-undone li.undone { display: grid; }
+#kids-steps li.undone::before { content: '↩'; }
+#kids-steps li.undone .step-math { opacity: .6; }
+#kids-steps .step-what { min-width: 0; overflow-wrap: anywhere; }
+#kids-steps .step-what > *, #kids-steps .step-what em { display: block; }
+#kids-steps .step-math { min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 0; font-size: calc(20px * var(--screen-fit, 1)); }
+#kids-steps .step-math mjx-container { display: inline-block; margin: 0; padding: 0; }
+#kids-steps li.long { grid-template-columns: 34px 1fr; }
+#kids-steps li.long .step-math { grid-column: 2; }
+@media (max-width: 600px) {
+  #audit span { display: none; }
+  .kids #menu { gap: 6px; }
+  .kids #menu button { padding: 6px 11px; }
+  #kids-steps li, #kids-steps li.long { grid-template-columns: 26px 1fr; padding: 12px 14px; }
+  #kids-steps li .step-math { grid-column: 2; }
+}
+@media print {
+  @page { margin: 14mm; }
+  .kids.showing-steps { min-height: 0; padding: 0; background: #fff; color: #000; font-size: 12pt; }
+  #kids-steps { max-width: none; }
+  #kids-steps .steps-bar { display: none; }
+  #kids-steps h1 { font-size: 20pt; }
+  #kids-steps :is(section, li) { padding: 6px 0; border-radius: 0; background: none; color: #000; break-inside: avoid; }
+  #kids-steps li { grid-template-columns: 28px 5fr 7fr; margin: 0; border-top: 1px solid #999; }
+  #kids-steps li.long { grid-template-columns: 28px 1fr; }
+  #kids-steps ol { border-bottom: 1px solid #999; }
+  #kids-steps h2 { font-size: 13pt; break-after: avoid; }
+  #kids-steps .steps-end { break-before: avoid; }
+  #kids-steps li:not(.long) .step-math { grid-column: 3; }
+  #kids-steps .step-math { overflow: visible; font-size: calc(13pt * var(--fit, 1)); }
+}
 </style>
     </head>
     <body>
         <div id="menu">
             <button type="button" id="newProblem">New Problem</button>
             <button type="button" id="statistics-button">Statistics</button>
-            <!--
             <button type="button" id="audit">Print Steps</button>
-            -->
             <button type="button" id="instructions">Instructions</button>
             <button type="button" id="about">About</button>
         </div>
@@ -129801,6 +129845,7 @@ body.kids.party[data-look="aliens"] {
   let dragLimit
   let ghostGrip
   let picked // the equation Swap In takes from
+  let moveName // what the child is doing right now, for the list of steps
   const libraryHad = {} // problems already given, by kind, for when nothing can be saved
 
   // ---------- understanding terms ----------
@@ -130867,7 +130912,8 @@ body.kids.party[data-look="aliens"] {
         } else if (action.buttonText === 'Solve for Quadratic') {
           action.callback = () => solveSquares(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
-          action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => eq.userEdit(text))
+          action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text =>
+            doing('Rewrote the equation', () => eq.userEdit(text)))
         }
       }
     }
@@ -130960,8 +131006,9 @@ body.kids.party[data-look="aliens"] {
       return
     }
     const { letter, value } = pickedRule()
-    eq.userSubstitute(letter + '=' + value)
-    if (!ended) sayInView('Swapped ' + letter + ' for ' + pretty(value))
+    const what = 'Swapped ' + letter + ' for ' + pretty(value)
+    doing(what, () => eq.userSubstitute(letter + '=' + value))
+    if (!ended) sayInView(what)
   }
 
   const spacedText = text => pretty(text).replace(/==?|[<>≤≥]/, sign => ' ' + sign[0] + ' ')
@@ -131034,9 +131081,10 @@ body.kids.party[data-look="aliens"] {
       return
     }
     const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
-    changeSide(eq, from.side, termsToText(newTerms))
+    const what = pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces))
+    doing(KID_LABELS[button.attr('title')] + ': ' + what, () => changeSide(eq, from.side, termsToText(newTerms)))
     pieces.forEach((piece, n) => animateTile(sideTiles(from.eqIdx, from.side).eq(from.i + n), 'pop'))
-    if (!ended) say(pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces)))
+    if (!ended) say(what)
   }
 
   function changeSide (eq, side, newText) {
@@ -131108,21 +131156,17 @@ body.kids.party[data-look="aliens"] {
     const [first, second] = [Math.min(from.i, to), Math.max(from.i, to)]
     const { side: newSide, result, landed } = combineTerms(terms, from.i, to)
     const color = party ? BADGE_COLORS[badgeFor(terms[to].kind)] : '#6f86a3'
-    changeSide(eq, side, newSide)
+    const zero = [terms[from.i], terms[to]].find(isZero)
+    const last = signedText(terms[second])
+    const sum = signedText(terms[first]) + (last.startsWith('−') ? ' − ' + last.slice(1) : ' + ' + last) + ' = ' + pretty(result)
+    doing('Combined: ' + sum, () => changeSide(eq, side, newSide))
 
     if (landed >= 0) animateTile(sideTiles(eqIdx, side).eq(landed), 'pop')
     else puff(event.pageX, event.pageY, color)
 
-    const zero = [terms[from.i], terms[to]].find(isZero)
     if (ended) return
-    if (zero) {
-      say((zero.op === '-' ? 'Taking away' : 'Adding') + ' 0 changes nothing!')
-    } else {
-      const second_ = signedText(terms[second])
-      const sum = signedText(terms[first]) +
-        (second_.startsWith('−') ? ' − ' + second_.slice(1) : ' + ' + second_)
-      say(sum + ' = ' + pretty(result) + (landed < 0 ? '  Poof! They cancel out.' : ''))
-    }
+    if (zero) say((zero.op === '-' ? 'Taking away' : 'Adding') + ' 0 changes nothing!')
+    else say(sum + (landed < 0 ? '  Poof! They cancel out.' : ''))
   }
 
   // ---------- the quadratic formula, one tap at a time ----------
@@ -131250,7 +131294,8 @@ body.kids.party[data-look="aliens"] {
     done.on('click', () => {
       dialog[0].close()
       eq.setExpr(math.parse(letter + ' == (' + parts['-b'] + ' + addSubtract(sqrt(' + parts['b^2'] + ' - ' + parts['4*a*c'] + '))) / (' + parts['2*a'] + ')'))
-      eq.onModify()
+      const { a, b, c } = quadratic
+      doing('Used the quadratic formula with a = ' + pretty(a.value) + ', b = ' + pretty(b.value) + ', c = ' + pretty(c.value), () => eq.onModify())
       probWorkArea.resetDraggables()
       if (!ended) sayInView('You used the quadratic formula! Now crunch it down, one step at a time.')
     })
@@ -131310,10 +131355,22 @@ body.kids.party[data-look="aliens"] {
     // the equation actually changes
     wrap(expression.Expression.prototype, 'onModify', original => function () {
       const changed = this.toString() !== this.kidsLastDrawn
+      const logged = this.undoAuditLogs.length
       original.apply(this, arguments)
+      if (this.undoAuditLogs.length > logged) recordStep(this)
       if (!party || !changed) return
       if (!keepHints) setParty(false)
       else if (!ended) hideBubble() // the hint was about the equation before this move
+    })
+
+    wrap(expression.Expression.prototype, 'userSimplify', original => function (type) {
+      const step = Simplification.getSimplificationByName(type)
+      doing(KID_LABELS[step.getHumanName()] + ': put the tiles in order', () => original.apply(this, arguments))
+    })
+    wrap(expression.Expression.prototype, 'userUndo', original => function () {
+      const logged = this.undoAuditLogs.length
+      original.apply(this, arguments)
+      if (this.undoAuditLogs.length < logged) takeBack(this)
     })
 
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
@@ -131327,23 +131384,24 @@ body.kids.party[data-look="aliens"] {
         if (arg.mathJsExpr.evaluate() < 0) {
           this.redraw()
           askWhichWay(this, op, thing, () => {
-            original.apply(this, arguments)
+            const turned = (op === '*' ? 'Divided' : 'Multiplied') + ' both sides by ' + thing + ', so the sign turned around'
+            doing(turned, () => original.apply(this, arguments))
             probWorkArea.resetDraggables()
             const eqIdx = probWorkArea.problem.currentProblemsState.indexOf(this)
             animateTile($('#problem-expression-' + eqIdx + ' .side-0').next(), 'pop')
-            if (!ended) say((op === '*' ? 'Divided' : 'Multiplied') + ' both sides by ' + thing + ', so the sign turned around!')
+            if (!ended) say(turned + '!')
           })
           return
         }
       }
-      original.apply(this, arguments)
-      if (ended) return
-      say({
-        '+': theme.crossed + 'Took away ' + thing + ' from both sides',
-        '-': theme.crossed + 'Added ' + thing + ' to both sides',
+      const what = {
+        '+': 'Took away ' + thing + ' from both sides',
+        '-': 'Added ' + thing + ' to both sides',
         '*': 'Divided both sides by ' + thing,
         '/': 'Multiplied both sides by ' + thing
-      }[op])
+      }[op]
+      doing(what, () => original.apply(this, arguments))
+      if (!ended) say(('+-'.includes(op) ? theme.crossed : '') + what)
     })
 
     const problemProto = Object.getPrototypeOf(probWorkArea.problem)
@@ -131512,6 +131570,7 @@ body.kids.party[data-look="aliens"] {
     })
     setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
     $('#statistics-button').text('Stats')
+    $('#audit').html('<span>Print </span>Steps').attr('aria-label', 'Print Steps').on('click', openSteps)
     $('#instructions').text('Info') // holds About as well
     $('#about').hide()
   }
@@ -131562,6 +131621,110 @@ body.kids.party[data-look="aliens"] {
       $('#kids-tabs').children().eq(i).attr('title', text).find('span').text(text)
     })
     showPicked()
+  }
+
+  // ---------- a page of every step, to print ----------
+
+  // Runs a move, so the step it makes is written down as what the child did
+  function doing (what, move) {
+    moveName = what
+    try {
+      move()
+    } finally {
+      moveName = undefined
+    }
+  }
+
+  const stepsOf = problem => (problem.kidsSteps = problem.kidsSteps || [])
+
+  function recordStep (eq) {
+    const eqIdx = probWorkArea.problem.currentProblemsState.indexOf(eq)
+    if (eqIdx < 0) return
+    stepsOf(probWorkArea.problem).push({ eq, eqIdx, what: moveName || 'Changed the equation', after: eq.toString() })
+  }
+
+  // Go Back: the last step on this equation that still counts was taken back
+  function takeBack (eq) {
+    const step = stepsOf(probWorkArea.problem).filter(step => step.eq === eq && !step.undone).pop()
+    if (step) step.undone = true
+  }
+
+  const mathOf = text => $('<span class="step-math"></span>')
+    .html(guis.surroundTex(new expression.Expression(text).toTex().replace(/\+\s*\\pm/g, '\\pm')))
+
+  function openSteps () {
+    const problem = probWorkArea.problem
+    const steps = stepsOf(problem)
+    if (steps.length === 0) {
+      openDialog('No steps yet! Make a move, and it will show up here.')
+      return
+    }
+    const several = problem.originalProblems.length > 1
+    const which = eqIdx => several ? $('<b class="step-eq"></b>').text('Equation ' + (eqIdx + 1)) : null
+    const scrolled = window.scrollY
+    const page = $('<main id="kids-steps">' +
+      '<div class="steps-bar"><button type="button" class="print">Print</button><button type="button" class="back">Back to the Problem</button></div>' +
+      '<h1 tabindex="-1">My Steps</h1>' +
+      '<div class="steps-who"><span>Name <i></i></span><span class="date"></span></div>' +
+      '<section class="steps-start"><h2>I started with</h2></section>' +
+      '<ol></ol><section class="steps-end"></section></main>')
+    page.find('.date').text(new Date().toLocaleDateString())
+    problem.originalProblems.forEach((eq, i) =>
+      $('<div class="step-start"></div>').append(which(i), mathOf(eq.toString())).appendTo(page.find('.steps-start')))
+
+    const list = page.find('ol')
+    for (const { eqIdx, what, after, undone } of steps) {
+      $('<li></li>').toggleClass('undone', Boolean(undone))
+        .append($('<div class="step-what"></div>').append(which(eqIdx), $('<span></span>').text(what),
+          undone ? '<em>I took this one back</em>' : null), mathOf(after))
+        .appendTo(list)
+    }
+
+    const end = page.find('.steps-end')
+    if (isSolved()) {
+      end.append('<h2>Solved!</h2>')
+      problem.currentProblemsState.forEach(eq => end.append($('<div></div>').append(mathOf(eq.toString()))))
+      if (solvedRanges()) end.append($('<p></p>').text(solvedRanges() + '.'))
+    } else {
+      end.append($('<h2></h2>').text(showDeadEnds() ? 'Solved!' : 'Not finished yet'))
+      if (showDeadEnds()) end.append($('<p></p>').text(showDeadEnds().replace(' You figured it out!', '')))
+    }
+
+    if (steps.some(step => step.undone)) {
+      const box = $('<input type="checkbox">').on('change', () => page.toggleClass('with-undone', box.prop('checked')))
+      $('<label></label>').append(box, ' Show steps I took back').appendTo(page.find('.steps-bar'))
+    }
+    const close = () => {
+      page.remove()
+      $('body').removeClass('showing-steps')
+      $(document).off('keydown.steps')
+      fitBoards() // these can't be measured while hidden
+      window.scrollTo(0, scrolled)
+      $('#audit').trigger('focus')
+    }
+    page.find('.print').on('click', () => window.print())
+    page.find('.back').on('click', close)
+    $(document).on('keydown.steps', event => { if (event.key === 'Escape') close() })
+    $('body').append(page).addClass('showing-steps')
+    guis.mathjaxRefresh()
+    fitSteps(page)
+    window.scrollTo(0, 0)
+    page.find('h1').trigger('focus')
+  }
+
+  // A very long equation gets a line of its own on paper, and smaller print if it needs it.
+  // A phone shrinks it a little too, and past that it scrolls. These are the widths that
+  // fit on Letter and A4, in the 20px type that equations have on screen (see kids.css).
+  const PAPER = { column: 420, line: 730 }
+  function fitSteps (page) {
+    page.addClass('with-undone') // hidden ones have no width
+    page.find('.step-math').each(function () {
+      const width = this.firstElementChild.getBoundingClientRect().width
+      $(this).closest('li').toggleClass('long', width > PAPER.column)
+      this.style.setProperty('--fit', Math.min(1, PAPER.line / width))
+      this.style.setProperty('--screen-fit', Math.max(0.65, Math.min(1, this.clientWidth / (width + 2))))
+    })
+    page.removeClass('with-undone')
   }
 
   // ---------- the new problem form ----------
