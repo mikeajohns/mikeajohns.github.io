@@ -130211,7 +130211,8 @@ body.kids.party[data-look="aliens"] {
     }
   }
 
-  const isZero = term => numberIn(term.text) === 0
+  const isPlusMinusZero = term => /^\(?addSubtract\(\(?0\)?\)\)?$/.test(term.text.replace(/\s/g, ''))
+  const isZero = term => numberIn(term.text) === 0 || isPlusMinusZero(term)
 
   // Two terms of one side combine if they are the same kind. Zero goes with anything.
   function canCombine (a, b) {
@@ -130517,6 +130518,9 @@ body.kids.party[data-look="aliens"] {
 
     if (isSum(node)) {
       const terms = readTerms(node)
+      if (step === 'add' && terms.some(isPlusMinusZero)) { // 4 ± 0 -> 4, all at once
+        return termsToText(terms.filter(term => !isPlusMinusZero(term))) || '0'
+      }
       for (let i = 0; i < terms.length; i++) {
         const text = crunchOnce(math.parse(terms[i].text), step)
         if (text === null) continue
@@ -131259,7 +131263,7 @@ body.kids.party[data-look="aliens"] {
     }
     if (ended) return // the root of a negative: it already said so
     animateTile(tile, 'nope')
-    if (splitAmount(problem, eq) === 0) sayInView('Adding 0 and taking away 0 are the same, so there’s only one answer. Crunch the 0 away!')
+    if (splitAmount(problem, eq) === 0) sayInView('Adding 0 and taking away 0 are the same, so there’s only one answer. Use Crunch Add to make it go away!')
     else if (!isFinished(eq)) sayInView('Crunch down the √ first. Then you can split the ±!')
     else sayInView('That √ never comes out even, so you can leave the ± just like that.')
   }
@@ -131974,8 +131978,10 @@ body.kids.party[data-look="aliens"] {
         : 'I can’t change ' + pretty(part) + '. Try another tile or button.')
       return
     }
-    const newTerms = terms.slice(0, from.i).concat(pieces, terms.slice(from.i + 1))
-    const what = pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces))
+    // ±0 next to something else just goes away, with no 0 left behind
+    const gone = isPlusMinusZero(before) && terms.length > 1
+    const newTerms = terms.slice(0, from.i).concat(gone ? [] : pieces, terms.slice(from.i + 1))
+    const what = gone ? '±0 changes nothing, so it’s gone' : pieces[0].note || signedText(before) + ' → ' + pretty(termsToText(pieces))
     doing(KID_LABELS[button.attr('title')] + ': ' + what, () => changeSide(eq, from.side, termsToText(newTerms)))
     pieces.forEach((piece, n) => animateTile(sideTiles(from.eqIdx, from.side).eq(from.i + n), 'pop'))
     if (!ended) say(what)
