@@ -130179,7 +130179,6 @@ body.kids.party[data-look="trucks"] {
   let picked // the equation Swap In takes from
   let graph // the picture of two equations as lines, if this problem has one
   let curve // or of a square as a curve
-  let movedIdx = 0 // which equation the last move was on
   let moveName // what the child is doing right now, for the list of steps
   const libraryHad = {} // problems already given, by kind, for when nothing can be saved
 
@@ -130290,12 +130289,16 @@ body.kids.party[data-look="trucks"] {
   }
 
   /*
-   * The bundle can't compare every answer that has a ±, so this puts both of its values
-   * back into the original problem. Returns undefined for any other answer.
+   * The bundle can't compare every answer that has a ±, and for two or more equations it
+   * only knows one way to write each answer: -4/5, but not -(4/5) or -0.8. So this puts the
+   * answers, with both values of a ±, back into the original problem. Returns undefined for
+   * anything else.
    */
   function worksInOriginal (problem) {
     const rules = problem.currentProblemsState.map(asRule)
-    if (rules.includes(null) || !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
+    if (rules.includes(null)) return undefined
+    if (problem.originalProblems.length < 2 && !rules.some(rule => rule.value.includes('addSubtract('))) return undefined
+    if (new Set(rules.map(rule => rule.letter)).size < rules.length) return false // x twice and no y
     try {
       return ['', '-'].every(sign => {
         const values = {}
@@ -131262,7 +131265,7 @@ body.kids.party[data-look="trucks"] {
     probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
       const row = $('#problem-expression-' + i).parent()
       const shows = solved && isInequality(eq) ? eq.toString() : ''
-      const old = row.children('.line-cell:not(.dots-cell)')
+      const old = row.children('.line-cell')
       if (shows && old.data('shows') === shows) return // still the same answer: keep what they did
       old.remove()
       if (shows) row.append(numberLine(readAnswer(eq)).data('shows', shows))
@@ -131423,20 +131426,6 @@ body.kids.party[data-look="trucks"] {
   const lineSvg = (wide, picture) =>
     '<svg class="line-picture" viewBox="0 0 ' + wide + ' 84" role="img" aria-label="Number line">' + picture + '</svg>'
 
-  function answerDotsPicture (answers, finished) {
-    const { marks, place } = answerMarks(answers.map(answer => answer.at))
-    const wide = 860
-    let picture = lineArrows(wide)
-    marks.forEach((mark, i) => {
-      const x = (i + 0.5) / marks.length * wide
-      if (mark.name) picture += '<path class="axis" d="M' + x + ' 18V42"/>'
-      const name = mark.name || (finished && answers.filter(answer => isOnMark(mark, answer.at)).map(answer => answer.name).join(', '))
-      if (name) picture += '<text x="' + x + '" y="72">' + name + '</text>'
-    })
-    if (finished) picture += answers.map(({ at }) => '<circle class="filled" cx="' + place(at) * wide + '" cy="30" r="12"/>').join('')
-    return lineSvg(wide, picture)
-  }
-
   // ---------- x = 5 ± 1 is really two equations ----------
 
   const plusMinuses = eq => eq.mathJsExpr.filter(node => node.isFunctionNode && node.fn.name === 'addSubtract')
@@ -131478,7 +131467,6 @@ body.kids.party[data-look="trucks"] {
     stepsOf(problem).push({ eq, eqIdx: 0, split: true, what: 'Split the ± into two equations', after: halves.map(String) })
     problem.kidsWhole = eq
     problem.setCurrentState(halves)
-    movedIdx = 0
     probWorkArea.draw()
     if (party) setParty(keepHints)
     animateTile($('[id^="problem-expression-"]'), 'pop')
@@ -131568,112 +131556,6 @@ body.kids.party[data-look="trucks"] {
   }
 
   const answersInWords = answers => answers.map(({ letter, name }) => letter + ' = ' + name).join(' or ')
-
-  // ---------- both answers of a square on a number line ----------
-
-  // Whole numbers, and the gaps between them if an answer is in one
-  function answerMarks (values) {
-    const [low, high] = [Math.min(...values), Math.max(...values)]
-    for (let i = 0; ; i++) {
-      const step = [1, 2, 5][i % 3] * 10 ** Math.floor(i / 3)
-      const onMark = values.every(value => isNear(value / step, Math.round(value / step)))
-      const count = onMark ? 11 : 6
-      const [from, to] = onMark ? [Math.round(low / step), Math.round(high / step)] : [Math.floor(low / step), Math.ceil(high / step)]
-      if (to - from >= count) continue
-      let [least, most] = [to - count + 1, from] // where the first mark can be
-      if (Math.max(least, 1 - count) <= Math.min(most, 0)) [least, most] = [Math.max(least, 1 - count), Math.min(most, 0)] // show the 0
-      const first = Math.min(most, Math.max(least, Math.round((from + to - count + 1) / 2)))
-      const marks = []
-      for (let n = first; n < first + count; n++) {
-        marks.push({ at: n * step, name: pretty(String(n * step)) })
-        if (!onMark && n < first + count - 1) marks.push({ between: [n * step, (n + 1) * step] })
-      }
-      const place = value => ((value / step - first) * (onMark ? 1 : 2) + 0.5) / marks.length
-      return { marks, place }
-    }
-  }
-
-  const isOnMark = (mark, value) => mark.between ? mark.between[0] < value && value < mark.between[1] && !mark.between.some(end => isNear(end, value)) : isNear(mark.at, value)
-
-  function showAnswerDots (solved) {
-    const answers = solved ? squareAnswers(probWorkArea.problem) : []
-    const old = $('.dots-cell')
-    const shows = answersInWords(answers)
-    if (shows && old.data('shows') === shows) return
-    old.remove()
-    if (shows) $('.problem-display-table > tbody > tr').eq(movedIdx).append(answerDots(answers).data('shows', shows))
-  }
-
-  // The child puts a dot on each answer. After that, tapping a number tries it in the problem.
-  function answerDots (answers) {
-    const { marks, place } = answerMarks(answers.map(answer => answer.at))
-    const original = probWorkArea.problem.originalProblems[0]
-    const letter = answers[0].letter
-    const left = answers.slice()
-    const cell = $('<td class="line-cell dots-cell"><div class="line-words" role="status"></div>' +
-      '<div class="line" role="group" aria-label="Number line"><i class="line-axis"></i></div></td>')
-    const line = cell.find('.line')
-    const say = text => cell.find('.line-words').text(text)
-
-    const tryIt = value => {
-      const sides = guis.splitComparison(original.mathJsExpr)
-      const [one, two] = [sides[0], sides[2]].map(side => numberName(Number(side.evaluate({ [letter]: value }))))
-      return spacedText(original.toString()) + ' turns into ' + one + ' = ' + two
-    }
-
-    marks.forEach((mark, i) => {
-      const here = answers.filter(answer => isOnMark(mark, answer.at))
-      const button = $('<button type="button"><i></i><span></span></button>').toggleClass('gap', !mark.name)
-        .css({ left: (i + 0.5) / marks.length * 100 + '%', width: 100 / marks.length + '%' })
-        .attr('aria-label', mark.name || 'between ' + mark.between.map(n => pretty(String(n))).join(' and '))
-        .appendTo(line)
-      button.find('span').text(mark.name || '')
-      button.on('click', () => {
-        const found = here.filter(answer => left.includes(answer))
-        if (left.length > 0 && found.length === 0) {
-          if (here.length > 0) {
-            say('You found that one! Now tap where ' + left[0].name + ' goes.')
-            return
-          }
-          animateTile(button, 'nope')
-          const { at, name } = left[0]
-          const gap = marks.find(mark => mark.between && isOnMark(mark, at))
-          say((mark.name ? 'That’s ' + mark.name + '. ' : 'Not that gap. ') + (gap
-            ? (name === numberName(at) ? 'Look for ' + name : name + ' is ' + numberName(at) + ', so look') + ' between ' + gap.between.map(n => pretty(String(n))).join(' and ') + '.'
-            : 'Look for ' + name + '.'))
-          return
-        }
-        if (found.length > 0) {
-          for (const answer of found) {
-            left.splice(left.indexOf(answer), 1)
-            $('<i class="line-dot filled shown"></i>').css('left', place(answer.at) * 100 + '%').appendTo(line)
-          }
-          if (!mark.name) button.find('span').text(here.map(answer => answer.name).join(', '))
-          button.addClass('good')
-          if (left.length > 0) {
-            say('That’s ' + found[0].name + '! Now tap where ' + left[0].name + ' goes.')
-            return
-          }
-          cell.data('finished', true) // so Print Steps can show it
-          say(answers.length > 1
-            ? 'Two dots, two answers: ' + answersInWords(answers) + '! Tap any number to try it in the problem.'
-            : 'Just one dot, because + 0 and − 0 land on the same spot! Tap any number to try it in the problem.')
-          return
-        }
-        line.children('.bad').removeClass('bad')
-        if (here.length > 0) say('When ' + letter + ' is ' + here[0].name + ', ' + tryIt(here[0].at) + '. It works!')
-        else if (mark.between) say('Tap a number to try it!')
-        else {
-          button.addClass('bad')
-          say('When ' + letter + ' is ' + mark.name + ', ' + tryIt(mark.at) + '. That’s not true, so ' + mark.name + ' doesn’t work.')
-        }
-      })
-    })
-    say(answers.length > 1
-      ? 'You found two answers! Show them on the number line. Tap where ' + answers.map(answer => answer.name).join(' and ') + ' go.'
-      : 'This one has just one answer! Tap where ' + answers[0].name + ' goes on the number line.')
-    return cell
-  }
 
   // ---------- two equations as two lines that cross ----------
 
@@ -132873,7 +132755,6 @@ body.kids.party[data-look="trucks"] {
     wrap(expression.Expression.prototype, 'onModify', original => function () {
       const changed = this.toString() !== this.kidsLastDrawn
       const logged = this.undoAuditLogs.length
-      movedIdx = Math.max(0, probWorkArea.problem.currentProblemsState.indexOf(this))
       original.apply(this, arguments)
       if (this.undoAuditLogs.length > logged) recordStep(this)
       if (!party || !changed) return
@@ -132953,7 +132834,6 @@ body.kids.party[data-look="trucks"] {
       $('[id^="problem-expression-"]').toggleClass('solved', solved)
       const ends = showDeadEnds()
       showNumberLines(solved)
-      showAnswerDots(solved)
       const end = this.currentProblemsState.map(eq => deadEnd(this, eq)).find(Boolean)
       updateGraph(solved, end)
       updateCurve(solved, end)
@@ -133217,7 +133097,6 @@ body.kids.party[data-look="trucks"] {
       $(this).attr('aria-pressed', String(tab === activeTab))
     })
     placeGraph()
-    if (tabbed) $('.dots-cell').appendTo($('.problem-display-table > tbody > tr').eq(activeTab))
     fitBoards() // a hidden board has no width to measure
   }
 
@@ -133366,9 +133245,6 @@ body.kids.party[data-look="trucks"] {
       })
       const answers = squareAnswers(problem)
       if (answers.length > 0) {
-        const finished = $('.dots-cell').data('finished')
-        if (!finished) end.append($('<p></p>').text('Show ' + (answers.length > 1 ? 'both answers' : 'the answer') + ' on this number line:'))
-        end.append(answerDotsPicture(answers, finished))
         end.append($('<p></p>').text(answers.length > 1 ? answersInWords(answers) + '.' : 'There’s just one answer.'))
       }
       if (solvedRanges()) end.append($('<p></p>').text(solvedRanges() + '.'))
