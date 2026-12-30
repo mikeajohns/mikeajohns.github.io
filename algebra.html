@@ -1660,17 +1660,21 @@ class Problem extends GuiObj {
     this.type = convertGenerationTypeToProblemType(generationOrProblemType)
     this.difficulty = difficulty
     this.originalProblems = problems // Expression[]
-    this.currentProblemsState = []
-    const theThis = this
-    for (let i = 0; i < this.originalProblems.length; i++) {
-      this.currentProblemsState.push(this.originalProblems[i].cloneDeep())
-      this.currentProblemsState[i].setOnChangeCallback(function () {
-        theThis.onChildModified()
-      })
-      this.currentProblemsState[i].setExpressionId(i)
-    }
+    this.setCurrentState(this.originalProblems.map(problem => problem.cloneDeep()))
 
     this.prepareDragDropSimplifiers()
+  }
+
+  // There can be more of these than original problems, once a plus-or-minus is split in two
+  setCurrentState (expressions) {
+    const theThis = this
+    this.currentProblemsState = expressions
+    expressions.forEach((expr, i) => {
+      expr.setOnChangeCallback(function () {
+        theThis.onChildModified()
+      })
+      expr.setExpressionId(i)
+    })
   }
 
   prepareDragDropSimplifiers () {
@@ -1763,7 +1767,7 @@ class Problem extends GuiObj {
       }
       expressionButtons = buildInnerHtml('table', expressionButtons)
 
-      const originalStateHtml = surroundTex(this.originalProblems[idx].toTex())
+      const originalStateHtml = surroundTex((this.originalProblems[idx] || this.originalProblems[0]).toTex())
 
       // wrap in td
       const expressionHtmlTd = buildInnerHtml('td', expressionHtml,
@@ -129485,6 +129489,21 @@ body.kids.party[data-look="aliens"] {
   #kids-steps li .step-picture { width: auto; }
   #kids-steps li .graph-paper { width: 46mm; }
 }
+
+/* ---- a ± that can be split into two equations: kids.js ---- */
+.can-split mjx-c.mjx-cB1 { border-radius: 8px; background: #ffd95a; color: #17264d; box-shadow: 0 0 0 5px #ffd95a; cursor: pointer; animation: split-me 1.6s ease-in-out infinite; }
+@keyframes split-me { 50% { box-shadow: 0 0 0 5px #ffd95a, 0 0 0 9px rgb(240 168 0 / .55); } }
+.kids [id^="problem-expression-"].can-split { position: relative; }
+.kids [id^="problem-expression-"].can-split::after { content: 'Tap the ± to split it!'; position: absolute; left: 0; right: 0; top: 12px; font-size: 17px; font-weight: 600; text-align: center; color: var(--ink); pointer-events: none; }
+.kids.is-split [id^="problem-original-state-"]::before { content: 'The ' attr(data-sign) ' equation from '; }
+.kids.is-split .problem-display-table td:has(> [title="Mark to Substitute"], > [title="Substitute"]) { display: none; }
+.kids.is-split #kids-tabs b { font-size: 24px; }
+.line > button.gap i { display: none; }
+.line > button.gap span { left: -6px; right: -6px; }
+#kids-steps .step-both { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+@media (max-width: 600px) { #kids-steps li .step-both { grid-column: 2; } .line > button.gap span { font-size: 14px; } }
+@media print { #kids-steps li .step-both { grid-column: 3; } #kids-steps li.long .step-both { grid-column: 2; } #kids-steps .step-both .step-math { grid-column: auto !important; } }
+@media (prefers-reduced-motion: reduce) { .can-split mjx-c.mjx-cB1 { animation: none; } }
 </style>
     </head>
     <body>
@@ -129937,6 +129956,7 @@ body.kids.party[data-look="aliens"] {
     'Solved one with a < or >? Then show your answer on the number line.',
     'Letters all gone? Then either nothing works, like 3 = 5, or everything does, like 4 = 4.',
     'Got an x²? Make one side 0, then tap Solve Squares and fill in the formula.',
+    'A ± means two answers! Crunch down the √, then tap the ± to split it into two equations.',
     'Two equations make two lines. The answer is the spot where they cross!',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
     'Stuck? Tap Hint. Matching tiles get matching pictures until you make a move.',
@@ -129956,6 +129976,7 @@ body.kids.party[data-look="aliens"] {
   let ghostGrip
   let picked // the equation Swap In takes from
   let graph // the picture of two equations as lines, if this problem has one
+  let movedIdx = 0 // which equation the last move was on
   let moveName // what the child is doing right now, for the list of steps
   const libraryHad = {} // problems already given, by kind, for when nothing can be saved
 
@@ -130149,14 +130170,8 @@ body.kids.party[data-look="aliens"] {
 
   // a * x^2 + b * x + c = 0 with nothing under the root to take a square root of
   function hasNoRealAnswer (eq) {
-    const letters = lettersIn(eq)
-    if (letters.length !== 1 || isInequality(eq)) return false
-    const at = x => gap(eq, { [letters[0]]: x })
-    const c = at(0)
-    const a = (at(1) + at(-1)) / 2 - c
-    const b = (at(1) - at(-1)) / 2
-    const isQuadratic = [2.5, -3.7].every(x => isNear(at(x), a * x * x + b * x + c))
-    return isQuadratic && b * b - 4 * a * c < 0
+    const quadratic = quadraticOf(eq)
+    return quadratic !== null && quadratic.b ** 2 - 4 * quadratic.a * quadratic.c < 0
   }
 
   /*
@@ -130770,6 +130785,8 @@ body.kids.party[data-look="aliens"] {
       }
     })
     fitBoards()
+    const { problem } = probWorkArea
+    problem.currentProblemsState.forEach((eq, i) => $('#problem-expression-' + i).toggleClass('can-split', canSplit(problem, eq)))
     drawLegend(kindsOnBoard)
     updateHints()
   }
@@ -130868,6 +130885,9 @@ body.kids.party[data-look="aliens"] {
     return message
   }
 
+  // What the answer means, when it's more than one number
+  const solvedMeaning = () => solvedRanges() || (probWorkArea.problem.kidsWhole ? answersInWords(squareAnswers(probWorkArea.problem)) : '')
+
   const isSolved = () => $('.success-block-message').length > 0
 
   // Only about what the child can see: a phone hides the other equations of a system
@@ -130880,6 +130900,8 @@ body.kids.party[data-look="aliens"] {
       say(ends)
     } else if (isSolved()) {
       say('Nothing left to do. Tap New Problem for another one!')
+    } else if (canSplit(probWorkArea.problem, eqs[0])) {
+      say('Tap the ± to split this into two equations: one with + and one with −.')
     } else if (eqs.length === 1 && lettersIn(eqs[0]).length > 1 && hasLetterAlone(eqs[0]) && isFinished(eqs[0])) {
       say('Nothing left to simplify! But one equation isn’t enough to find ' + lettersIn(eqs[0]).join(' and ') + '.')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
@@ -130921,7 +130943,7 @@ body.kids.party[data-look="aliens"] {
             .addClass('would-help')
         }
       }
-      if (probWorkArea.problem.currentProblemsState.length < 2) return
+      if (probWorkArea.problem.originalProblems.length < 2) return
       const buttons = $('#problem-buttons-' + eqIdx + ' .action-button')
       buttons.filter('[title="Mark to Substitute"]').toggleClass('would-help', eq !== picked && asRule(eq) !== null)
       buttons.filter('[title="Substitute"]').toggleClass('would-help', whyNoSwap(eq) === null)
@@ -130933,7 +130955,7 @@ body.kids.party[data-look="aliens"] {
   function say (text) {
     clearTimeout(bubbleTimer)
     // x < 3 is a whole range of answers, so once it's solved, say what it means too
-    const meaning = celebrated ? solvedRanges() : ''
+    const meaning = celebrated ? solvedMeaning() : ''
     if (meaning) text += /[.!?]$/.test(text) ? ' So ' + meaning + '!' : '. So ' + meaning + '!'
     const bubble = $('#kids-bubble').removeClass('showing')
     bubble[0].getBoundingClientRect() // makes the browser start the little pop over again
@@ -130961,8 +130983,8 @@ body.kids.party[data-look="aliens"] {
   function celebrate () {
     // for screen readers: everyone else sees it over the equation. The message box keeps
     // explaining the move.
-    const meaning = solvedRanges()
-    $('#kids-solved').text('Solved! ' + (meaning ? meaning + '. ' : '') + theme.solved(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]).sort()))
+    const meaning = solvedMeaning()
+    $('#kids-solved').text('Solved! ' + (meaning ? meaning + '. ' : '') + theme.solved([...new Set(probWorkArea.problem.currentProblemsState.map(eq => lettersIn(eq)[0]))].sort()))
     rainBadges()
   }
 
@@ -130988,7 +131010,7 @@ body.kids.party[data-look="aliens"] {
     probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
       const row = $('#problem-expression-' + i).parent()
       const shows = solved && isInequality(eq) ? eq.toString() : ''
-      const old = row.children('.line-cell')
+      const old = row.children('.line-cell:not(.dots-cell)')
       if (shows && old.data('shows') === shows) return // still the same answer: keep what they did
       old.remove()
       if (shows) row.append(numberLine(readAnswer(eq)).data('shows', shows))
@@ -131132,7 +131154,7 @@ body.kids.party[data-look="aliens"] {
     const place = i => (i + 0.5) / marks.length * wide
     const spot = place(marks.findIndex(mark => isNear(mark.at, edge)))
     const left = sign[0] === '<'
-    let picture = '<path class="axis" d="M4 30H' + (wide - 4) + 'M14 20 4 30 14 40M' + (wide - 14) + ' 20 ' + (wide - 4) + ' 30 ' + (wide - 14) + ' 40"/>'
+    let picture = lineArrows(wide)
     if (finished) {
       picture += '<path class="shade" d="M' + spot + ' 23H' + (left ? 16 : wide - 16) + 'L' + (left ? 2 : wide - 2) + ' 30 ' + (left ? 16 : wide - 16) + ' 37H' + spot + 'Z"/>'
     }
@@ -131142,7 +131164,263 @@ body.kids.party[data-look="aliens"] {
       if (name) picture += '<text x="' + place(i) + '" y="72">' + name + '</text>'
     })
     if (finished) picture += '<circle class="' + (sign.length > 1 ? 'filled' : '') + '" cx="' + spot + '" cy="30" r="12"/>'
-    return '<svg class="line-picture" viewBox="0 0 ' + wide + ' 84" role="img" aria-label="Number line">' + picture + '</svg>'
+    return lineSvg(wide, picture)
+  }
+
+  const lineArrows = wide => '<path class="axis" d="M4 30H' + (wide - 4) + 'M14 20 4 30 14 40M' + (wide - 14) + ' 20 ' + (wide - 4) + ' 30 ' + (wide - 14) + ' 40"/>'
+  const lineSvg = (wide, picture) =>
+    '<svg class="line-picture" viewBox="0 0 ' + wide + ' 84" role="img" aria-label="Number line">' + picture + '</svg>'
+
+  function answerDotsPicture (answers, finished) {
+    const { marks, place } = answerMarks(answers.map(answer => answer.at))
+    const wide = 860
+    let picture = lineArrows(wide)
+    marks.forEach((mark, i) => {
+      const x = (i + 0.5) / marks.length * wide
+      if (mark.name) picture += '<path class="axis" d="M' + x + ' 18V42"/>'
+      const name = mark.name || (finished && answers.filter(answer => isOnMark(mark, answer.at)).map(answer => answer.name).join(', '))
+      if (name) picture += '<text x="' + x + '" y="72">' + name + '</text>'
+    })
+    if (finished) picture += answers.map(({ at }) => '<circle class="filled" cx="' + place(at) * wide + '" cy="30" r="12"/>').join('')
+    return lineSvg(wide, picture)
+  }
+
+  // ---------- x = 5 ± 1 is really two equations ----------
+
+  const plusMinuses = eq => eq.mathJsExpr.filter(node => node.isFunctionNode && node.fn.name === 'addSubtract')
+
+  // 1 for x = (5 ± 1)/2, or null if there's no ± to split, or a square root is still in it
+  function splitAmount (problem, eq) {
+    if (problem.originalProblems.length > 1 || problem.kidsWhole || isInequality(eq)) return null
+    const found = plusMinuses(eq)
+    if (found.length === 0) return null
+    const inside = found[0].args[0]
+    if (inside.filter(node => node.isSymbolNode || node.isFunctionNode).length > 0) return null
+    return inside.evaluate()
+  }
+
+  const canSplit = (problem, eq) => Boolean(splitAmount(problem, eq)) // ±0 is nothing to split
+
+  // The equation with every ± turned into this sign
+  function withSign (eq, sign) {
+    const isPlusMinus = node => node.isFunctionNode && node.fn.name === 'addSubtract'
+    const amount = node => {
+      const inside = withoutParens(node.args[0])
+      return inside.isOperatorNode && '+-'.includes(inside.op) ? math.parse('(' + inside.toString() + ')') : inside
+    }
+    return eq.mathJsExpr.transform(node => {
+      const last = node.isOperatorNode && node.args.length === 2 && withoutParens(node.args[1])
+      if (last && '+-'.includes(node.op) && isPlusMinus(last)) {
+        return math.parse(math.parse('0' + sign + '0').transform((part, path) =>
+          path === 'args[0]' ? node.args[0] : path === 'args[1]' ? amount(last) : part).toString())
+      }
+      if (!isPlusMinus(node)) return node
+      return sign === '+' ? withoutParens(amount(node)) : math.parse('-' + amount(node).toString())
+    }).toString()
+  }
+
+  // One equation becomes two, and each is worked out on its own
+  function splitPlusMinus (eq) {
+    const problem = probWorkArea.problem
+    const halves = ['+', '-'].map(sign => new expression.Expression(withSign(eq, sign)))
+    stepsOf(problem).push({ eq, eqIdx: 0, split: true, what: 'Split the ± into two equations', after: halves.map(String) })
+    problem.kidsWhole = eq
+    problem.setCurrentState(halves)
+    movedIdx = 0
+    probWorkArea.draw()
+    if (party) setParty(keepHints)
+    animateTile($('[id^="problem-expression-"]'), 'pop')
+    sayInView('One ± is really two equations: one with + and one with −. Solve them both!')
+  }
+
+  // Go Back on a half that hasn't changed: put the ± together again
+  function joinPlusMinus (half) {
+    const problem = probWorkArea.problem
+    const other = problem.currentProblemsState.find(eq => eq !== half)
+    if (other.undoAuditLogs.length > 1) {
+      sayInView('Go Back on the other equation too. Then the two can join up again!')
+      return
+    }
+    takeBack(problem.kidsWhole)
+    problem.setCurrentState([problem.kidsWhole])
+    problem.kidsWhole = undefined
+    probWorkArea.draw()
+    sayInView('Back to one equation with a ±.')
+  }
+
+  // Tapping a tile with a ± in it
+  function tapPlusMinus (tile) {
+    const problem = probWorkArea.problem
+    const eq = problem.currentProblemsState[0]
+    if (problem.originalProblems.length > 1 || problem.kidsWhole || isInequality(eq) || tile.find('.mjx-cB1').length === 0) return
+    if (canSplit(problem, eq)) {
+      splitPlusMinus(eq)
+      return
+    }
+    if (ended) return // the root of a negative: it already said so
+    animateTile(tile, 'nope')
+    if (splitAmount(problem, eq) === 0) sayInView('Adding 0 and taking away 0 are the same, so there’s only one answer. Crunch the 0 away!')
+    else if (!isFinished(eq)) sayInView('Crunch down the √ first. Then you can split the ±!')
+    else sayInView('That √ never comes out even, so you can leave the ± just like that.')
+  }
+
+  // Marks the ± that's ready, and says where each half came from
+  function showSplit () {
+    const problem = probWorkArea.problem
+    $('body').toggleClass('is-split', Boolean(problem.kidsWhole))
+    if (!problem.kidsWhole) return
+    $('[id^="problem-original-state-"]').each(function (i) {
+      $(this).attr('data-sign', '+−'[i]).html(guis.surroundTex(problem.kidsWhole.toTex()))
+    })
+    guis.mathjaxRefresh()
+  }
+
+  // { a, b, c } for a * x^2 + b * x + c = 0, or null if it isn't a quadratic
+  function quadraticOf (eq) {
+    const letters = lettersIn(eq)
+    if (letters.length !== 1 || isInequality(eq)) return null
+    const at = x => gap(eq, { [letters[0]]: x })
+    const c = at(0)
+    const a = (at(1) + at(-1)) / 2 - c
+    const b = (at(1) - at(-1)) / 2
+    return [2.5, -3.7].every(x => isNear(at(x), a * x * x + b * x + c)) && !isNear(a, 0) ? { a, b, c } : null
+  }
+
+  // Both halves work in the problem, and there are no other answers
+  function halvesWork (problem) {
+    const rules = problem.currentProblemsState.map(asRule)
+    if (rules.includes(null)) return false
+    try {
+      const values = rules.map(rule => Number(math.evaluate(rule.value)))
+      // a quadratic never has more than two answers; for anything else, look back at the ±
+      const whole = quadraticOf(problem.originalProblems[0]) ? null : asRule(problem.kidsWhole)
+      const wanted = whole ? ['+', '-'].map(sign => Number(math.evaluate(whole.value.replace(/addSubtract\(/g, sign + '(')))) : values
+      return rules.every((rule, i) => gap(problem.originalProblems[0], { [rule.letter]: values[i] }) === 0) &&
+        !isNear(values[0], values[1]) && wanted.every(n => values.some(value => isNear(n, value)))
+    } catch (e) {
+      return false
+    }
+  }
+
+  // The answers to a solved square: two from a split, or one when both would be the same
+  function squareAnswers (problem) {
+    if (problem.originalProblems.length > 1) return []
+    const eqs = problem.currentProblemsState
+    if (!problem.kidsWhole) {
+      const quadratic = quadraticOf(problem.originalProblems[0])
+      if (!quadratic || !isNear(quadratic.b ** 2, 4 * quadratic.a * quadratic.c)) return []
+    }
+    const rules = eqs.map(asRule)
+    if (rules.includes(null) || rules.some(rule => rule.value.includes('addSubtract('))) return []
+    return rules.map(({ letter, value }) => ({ letter, at: Number(math.evaluate(value)), name: pretty(value) }))
+  }
+
+  const answersInWords = answers => answers.map(({ letter, name }) => letter + ' = ' + name).join(' or ')
+
+  // ---------- both answers of a square on a number line ----------
+
+  // Whole numbers, and the gaps between them if an answer is in one
+  function answerMarks (values) {
+    const [low, high] = [Math.min(...values), Math.max(...values)]
+    for (let i = 0; ; i++) {
+      const step = [1, 2, 5][i % 3] * 10 ** Math.floor(i / 3)
+      const onMark = values.every(value => isNear(value / step, Math.round(value / step)))
+      const count = onMark ? 11 : 6
+      const [from, to] = onMark ? [Math.round(low / step), Math.round(high / step)] : [Math.floor(low / step), Math.ceil(high / step)]
+      if (to - from >= count) continue
+      let [least, most] = [to - count + 1, from] // where the first mark can be
+      if (Math.max(least, 1 - count) <= Math.min(most, 0)) [least, most] = [Math.max(least, 1 - count), Math.min(most, 0)] // show the 0
+      const first = Math.min(most, Math.max(least, Math.round((from + to - count + 1) / 2)))
+      const marks = []
+      for (let n = first; n < first + count; n++) {
+        marks.push({ at: n * step, name: pretty(String(n * step)) })
+        if (!onMark && n < first + count - 1) marks.push({ between: [n * step, (n + 1) * step] })
+      }
+      const place = value => ((value / step - first) * (onMark ? 1 : 2) + 0.5) / marks.length
+      return { marks, place }
+    }
+  }
+
+  const isOnMark = (mark, value) => mark.between ? mark.between[0] < value && value < mark.between[1] && !mark.between.some(end => isNear(end, value)) : isNear(mark.at, value)
+
+  function showAnswerDots (solved) {
+    const answers = solved ? squareAnswers(probWorkArea.problem) : []
+    const old = $('.dots-cell')
+    const shows = answersInWords(answers)
+    if (shows && old.data('shows') === shows) return
+    old.remove()
+    if (shows) $('.problem-display-table > tbody > tr').eq(movedIdx).append(answerDots(answers).data('shows', shows))
+  }
+
+  // The child puts a dot on each answer. After that, tapping a number tries it in the problem.
+  function answerDots (answers) {
+    const { marks, place } = answerMarks(answers.map(answer => answer.at))
+    const original = probWorkArea.problem.originalProblems[0]
+    const letter = answers[0].letter
+    const left = answers.slice()
+    const cell = $('<td class="line-cell dots-cell"><div class="line-words" role="status"></div>' +
+      '<div class="line" role="group" aria-label="Number line"><i class="line-axis"></i></div></td>')
+    const line = cell.find('.line')
+    const say = text => cell.find('.line-words').text(text)
+
+    const tryIt = value => {
+      const sides = guis.splitComparison(original.mathJsExpr)
+      const [one, two] = [sides[0], sides[2]].map(side => numberName(Number(side.evaluate({ [letter]: value }))))
+      return spacedText(original.toString()) + ' turns into ' + one + ' = ' + two
+    }
+
+    marks.forEach((mark, i) => {
+      const here = answers.filter(answer => isOnMark(mark, answer.at))
+      const button = $('<button type="button"><i></i><span></span></button>').toggleClass('gap', !mark.name)
+        .css({ left: (i + 0.5) / marks.length * 100 + '%', width: 100 / marks.length + '%' })
+        .attr('aria-label', mark.name || 'between ' + mark.between.map(n => pretty(String(n))).join(' and '))
+        .appendTo(line)
+      button.find('span').text(mark.name || '')
+      button.on('click', () => {
+        const found = here.filter(answer => left.includes(answer))
+        if (left.length > 0 && found.length === 0) {
+          if (here.length > 0) {
+            say('You found that one! Now tap where ' + left[0].name + ' goes.')
+            return
+          }
+          animateTile(button, 'nope')
+          const { at, name } = left[0]
+          const gap = marks.find(mark => mark.between && isOnMark(mark, at))
+          say((mark.name ? 'That’s ' + mark.name + '. ' : 'Not that gap. ') + (gap
+            ? (name === numberName(at) ? 'Look for ' + name : name + ' is ' + numberName(at) + ', so look') + ' between ' + gap.between.map(n => pretty(String(n))).join(' and ') + '.'
+            : 'Look for ' + name + '.'))
+          return
+        }
+        if (found.length > 0) {
+          for (const answer of found) {
+            left.splice(left.indexOf(answer), 1)
+            $('<i class="line-dot filled shown"></i>').css('left', place(answer.at) * 100 + '%').appendTo(line)
+          }
+          if (!mark.name) button.find('span').text(here.map(answer => answer.name).join(', '))
+          button.addClass('good')
+          if (left.length > 0) {
+            say('That’s ' + found[0].name + '! Now tap where ' + left[0].name + ' goes.')
+            return
+          }
+          cell.data('finished', true) // so Print Steps can show it
+          say(answers.length > 1
+            ? 'Two dots, two answers: ' + answersInWords(answers) + '! Tap any number to try it in the problem.'
+            : 'Just one dot, because + 0 and − 0 land on the same spot! Tap any number to try it in the problem.')
+          return
+        }
+        line.children('.bad').removeClass('bad')
+        if (here.length > 0) say('When ' + letter + ' is ' + here[0].name + ', ' + tryIt(here[0].at) + '. It works!')
+        else if (mark.between) say('Tap a number to try it!')
+        else {
+          button.addClass('bad')
+          say('When ' + letter + ' is ' + mark.name + ', ' + tryIt(mark.at) + '. That’s not true, so ' + mark.name + ' doesn’t work.')
+        }
+      })
+    })
+    say(answers.length > 1
+      ? 'You found two answers! Show them on the number line. Tap where ' + answers.map(answer => answer.name).join(' and ') + ' go.'
+      : 'This one has just one answer! Tap where ' + answers[0].name + ' goes on the number line.')
+    return cell
   }
 
   // ---------- two equations as two lines that cross ----------
@@ -131798,6 +132076,7 @@ body.kids.party[data-look="aliens"] {
     const letters = lettersIn(eq)
     const square = letters[0] + '^2'
     const all = sides[0].concat(sides[2] || [])
+    if (canSplit(probWorkArea.problem, eq)) return { problem: 'You already used the formula! Now tap the ± to split it.' }
     if (letters.length !== 1 || !sides[2]) return { problem: 'Solve Squares needs an equation with just one letter.' }
     if (all.some(term => term.kind === GROUP)) return { problem: 'Open up the parentheses first, so every tile is simple.' }
     if (!all.some(term => term.kind === square)) return { problem: 'Solve Squares needs a tile with ' + pretty(square) + ' in it.' }
@@ -131972,6 +132251,7 @@ body.kids.party[data-look="aliens"] {
     wrap(expression.Expression.prototype, 'onModify', original => function () {
       const changed = this.toString() !== this.kidsLastDrawn
       const logged = this.undoAuditLogs.length
+      movedIdx = Math.max(0, probWorkArea.problem.currentProblemsState.indexOf(this))
       original.apply(this, arguments)
       if (this.undoAuditLogs.length > logged) recordStep(this)
       if (!party || !changed) return
@@ -131985,6 +132265,10 @@ body.kids.party[data-look="aliens"] {
     })
     wrap(expression.Expression.prototype, 'userUndo', original => function () {
       const logged = this.undoAuditLogs.length
+      if (logged === 1 && probWorkArea.problem.kidsWhole) {
+        joinPlusMinus(this)
+        return
+      }
       original.apply(this, arguments)
       if (this.undoAuditLogs.length < logged) takeBack(this)
     })
@@ -132028,6 +132312,8 @@ body.kids.party[data-look="aliens"] {
       if (eqs.some(eq => deadEnd(this, eq) !== null)) return false // no answer, or lots of them
       if (!eqs.every(eq => hasLetterAlone(eq) && isFinished(eq))) return false
       if (eqs.some(eq => lettersIn(eq).length > 1)) return false // x = 3 - y isn't an answer
+      if (this.kidsWhole) return halvesWork(this)
+      if (canSplit(this, eqs[0])) return false // that's two answers still in one
       if (this.originalProblems.concat(eqs).some(isInequality)) return sameAnswers(this)
       if (worksInOriginal(this)) return true
       if (!this.problemsSolved) return false // the bundle found no answers to compare
@@ -132045,6 +132331,7 @@ body.kids.party[data-look="aliens"] {
       $('[id^="problem-expression-"]').toggleClass('solved', solved)
       const ends = showDeadEnds()
       showNumberLines(solved)
+      showAnswerDots(solved)
       updateGraph(solved, graph && this.currentProblemsState.map(eq => deadEnd(this, eq)).find(Boolean))
       if (solved && !celebrated) {
         celebrated = true
@@ -132089,6 +132376,7 @@ body.kids.party[data-look="aliens"] {
         hideBubble()
       }
     })
+    $(document).on('click', '.draggable-term', event => tapPlusMinus($(event.currentTarget)))
     $(window).on('resize', fitBoards)
     phone.addEventListener('change', () => showTab(activeTab))
     wide.addEventListener('change', () => showTab(activeTab))
@@ -132117,6 +132405,7 @@ body.kids.party[data-look="aliens"] {
     labelButtons()
     replaceActions()
     addGraph()
+    showSplit()
     decorate()
     addTabs()
   }
@@ -132214,6 +132503,7 @@ body.kids.party[data-look="aliens"] {
       $(this).attr('aria-pressed', String(tab === activeTab))
     })
     placeGraph()
+    if (tabbed) $('.dots-cell').appendTo($('.problem-display-table > tbody > tr').eq(activeTab))
     fitBoards() // a hidden board has no width to measure
   }
 
@@ -132230,7 +132520,7 @@ body.kids.party[data-look="aliens"] {
           const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
           tabs[0].scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
         })
-        .find('b').text(i + 1)
+        .find('b').text(probWorkArea.problem.kidsWhole ? '+−'[i] : i + 1)
     })
     $('#kids-bubble').before(tabs) // messages stay in view below the tabs
     updateTabs()
@@ -132263,7 +132553,7 @@ body.kids.party[data-look="aliens"] {
   function recordStep (eq) {
     const eqIdx = probWorkArea.problem.currentProblemsState.indexOf(eq)
     if (eqIdx < 0) return
-    stepsOf(probWorkArea.problem).push({ eq, eqIdx, what: moveName || 'Changed the equation', after: eq.toString() })
+    stepsOf(probWorkArea.problem).push({ eq, eqIdx, half: probWorkArea.problem.kidsWhole ? '+−'[eqIdx] : undefined, what: moveName || 'Changed the equation', after: eq.toString() })
   }
 
   // Go Back: the last step on this equation that still counts was taken back
@@ -132302,7 +132592,7 @@ body.kids.party[data-look="aliens"] {
       return
     }
     const several = problem.originalProblems.length > 1
-    const which = eqIdx => several ? $('<b class="step-eq"></b>').text('Equation ' + (eqIdx + 1)) : null
+    const which = (eqIdx, half) => several || half ? $('<b class="step-eq"></b>').text(half ? 'The ' + half + ' equation' : 'Equation ' + (eqIdx + 1)) : null
     const scrolled = window.scrollY
     const page = $('<main id="kids-steps">' +
       '<div class="steps-bar"><button type="button" class="print">Print</button><button type="button" class="back">Back to the Problem</button></div>' +
@@ -132322,11 +132612,11 @@ body.kids.party[data-look="aliens"] {
 
     const list = page.find('ol')
     for (const step of steps) {
-      const { eqIdx, what, after, undone } = step
+      const { eqIdx, half, what, after, undone } = step
       const turned = graphs.get(step)
       $('<li></li>').toggleClass('undone', Boolean(undone))
-        .append($('<div class="step-what"></div>').append(which(eqIdx), $('<span></span>').text(what),
-          undone ? '<em>I took this one back</em>' : null), mathOf(after),
+        .append($('<div class="step-what"></div>').append(which(eqIdx, half), $('<span></span>').text(what),
+          undone ? '<em>I took this one back</em>' : null), Array.isArray(after) ? $('<div class="step-both"></div>').append(after.map(mathOf)) : mathOf(after),
         // the finished picture comes right after the last step
         turned && !(graph.done && step === steps[steps.length - 1]) ? stepPicture(turned.lines, '', turned.news) : null)
         .appendTo(list)
@@ -132342,6 +132632,13 @@ body.kids.party[data-look="aliens"] {
         if (!finished) end.append($('<p></p>').text('Show it on this number line:'))
         end.append(numberLinePicture(readAnswer(eq), finished))
       })
+      const answers = squareAnswers(problem)
+      if (answers.length > 0) {
+        const finished = $('.dots-cell').data('finished')
+        if (!finished) end.append($('<p></p>').text('Show ' + (answers.length > 1 ? 'both answers' : 'the answer') + ' on this number line:'))
+        end.append(answerDotsPicture(answers, finished))
+        end.append($('<p></p>').text(answers.length > 1 ? answersInWords(answers) + '.' : 'There’s just one answer.'))
+      }
       if (solvedRanges()) end.append($('<p></p>').text(solvedRanges() + '.'))
     } else {
       end.append($('<h2></h2>').text(showDeadEnds() ? 'Solved!' : 'Not finished yet'))
