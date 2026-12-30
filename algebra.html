@@ -2908,6 +2908,7 @@ function surroundTex (s) {
   if (s.startsWith(TEX_MARKERS) && s.endsWith(TEX_MARKERS)) {
     throw new Error('Already marked for TEX rendering: ' + s)
   }
+  s = s.replace(/\+\s*\\pm/g, '\\pm') // a sum with a ± in it would show as + ±
   // this goes into the page as HTML, where a bare < could start a tag
   return TEX_MARKERS + s.replace(/</g, '\\lt ').replace(/>/g, '\\gt ') + TEX_MARKERS
 }
@@ -129381,6 +129382,47 @@ body.kids.party[data-look="aliens"] {
   #kids-steps li:not(.long) .step-math { grid-column: 3; }
   #kids-steps .step-math { overflow: visible; font-size: calc(13pt * var(--fit, 1)); }
 }
+
+/* ---- a number line for a solved inequality: kids.js ---- */
+.kids .no-plus { visibility: hidden; }
+.kids .line-cell { order: 1; display: block; position: relative; z-index: 41; padding: 18px 14px 16px; border-radius: 24px; background: #fff; box-shadow: 0 6px 0 var(--line); color: #17264d; --go: #0f8a43; }
+.line-words { min-height: 2.7em; max-width: 640px; margin: 0 auto 6px; font-size: 20px; font-weight: 600; line-height: 1.35; text-align: center; }
+.line { position: relative; height: 104px; max-width: 860px; margin: 0 auto; }
+.line-axis { position: absolute; left: 0; right: 0; top: 38px; height: 4px; border-radius: 2px; background: #17264d; }
+.line-axis::before, .line-axis::after { content: ''; position: absolute; top: -5px; width: 10px; height: 10px; border: solid #17264d; border-width: 4px 4px 0 0; transform: rotate(45deg); right: 1px; }
+.line-axis::before { right: auto; left: 1px; transform: rotate(-135deg); }
+.line-shade { position: absolute; top: 33px; height: 14px; background: var(--go); transform: scaleX(0); transition: transform .6s ease-out; }
+.to-left .line-shade { transform-origin: right; }
+.to-right .line-shade { transform-origin: left; }
+.line-shade.shown { transform: none; }
+.to-left .line-shade { clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 14px 100%, 0 50%); }
+.to-right .line-shade { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+.line-dot { box-sizing: border-box; width: 30px; height: 30px; border: 6px solid var(--go); border-radius: 50%; background: #fff; }
+.line > .line-dot { position: absolute; z-index: 2; top: 25px; margin-left: -15px; visibility: hidden; pointer-events: none; }
+.line > .line-dot.shown { visibility: visible; animation: pop .4s; }
+.line > .line-dot.filled, .fills .line-dot { background: var(--go); }
+.kids .line > button, .kids.party .line > button { position: absolute; z-index: 1; top: 0; height: 100%; min-height: 0; padding: 0; transform: translateX(-50%); border-radius: 12px; background: none; box-shadow: none; color: inherit; }
+.kids .line > button:hover, .kids.party .line > button:hover { background: rgb(36 102 184 / .12); }
+.line > button i { position: absolute; left: 50%; top: 28px; width: 4px; height: 24px; margin-left: -2px; border-radius: 2px; background: #17264d; }
+.line > button.between i { top: 33px; height: 14px; width: 3px; opacity: .6; }
+.line > button span { position: absolute; left: 0; right: 0; top: 62px; font-size: 22px; line-height: 28px; text-align: center; }
+.line > button:is(.good, .bad) span { border-radius: 9px; color: #fff; }
+.line > button.good span { background: var(--go); }
+.line > button.bad span { background: #b3261e; }
+.line > button.between span { left: -6px; right: -6px; }
+.kids .line > button.nope { animation: line-nope .4s; }
+@keyframes line-nope { 20%, 60% { transform: translateX(calc(-50% - 6px)); } 40%, 80% { transform: translateX(calc(-50% + 6px)); } }
+.line-choices { justify-content: center; }
+.kids .line-cell .line-choices button { display: inline-flex; align-items: center; gap: 10px; background: #e2f1ff; box-shadow: inset 0 0 0 2px #2466b8; color: #17264d; }
+@media (max-width: 600px) {
+  .kids .line-cell { padding: 14px 6px 12px; }
+  .line-words { font-size: 18px; min-height: 4.05em; padding: 0 6px; }
+  .line > button span { font-size: 17px; }
+  .line > button.between span { font-size: 14px; }
+  .line-dot { width: 26px; height: 26px; border-width: 5px; }
+  .line > .line-dot { top: 27px; margin-left: -13px; }
+}
+@media (prefers-reduced-motion: reduce) { .line-shade { transition: none; } .line > .line-dot.shown, .kids .line > button.nope { animation: none; } }
 </style>
     </head>
     <body>
@@ -129830,6 +129872,7 @@ body.kids.party[data-look="aliens"] {
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
+    'Solved one with a < or >? Then show your answer on the number line.',
     'Letters all gone? Then either nothing works, like 3 = 5, or everything does, like 4 = 4.',
     'Got an x²? Make one side 0, then tap Solve Squares and fill in the formula.',
     'Two equations? Get a letter alone in one and tap Pick It. Then tap Swap In on the other.',
@@ -130009,12 +130052,19 @@ body.kids.party[data-look="aliens"] {
 
   const solvedRanges = () => probWorkArea.problem.currentProblemsState.filter(isInequality).map(answerInWords).join(', and ')
 
+  // x > 3 and 3 < x both give { letter: 'x', sign: '>', value: 3 }
+  function readAnswer (eq) {
+    const [left, comparator, right] = guis.splitComparison(eq.mathJsExpr)
+    return left.isSymbolNode
+      ? { letter: left.name, value: right, sign: comparator }
+      : { letter: right.name, value: left, sign: TURNED[comparator] }
+  }
+
   // x > 3, 3 < x: 'x can be anything more than 3'
   function answerInWords (eq) {
-    const [left, comparator, right] = guis.splitComparison(eq.mathJsExpr)
-    const [letter, value, sign] = left.isSymbolNode ? [left, right, comparator] : [right, left, TURNED[comparator]]
+    const { letter, value, sign } = readAnswer(eq)
     const edge = pretty(value.toString())
-    return letter.name + ' can be ' + {
+    return letter + ' can be ' + {
       '<': 'anything less than ' + edge,
       '>': 'anything more than ' + edge,
       '<=': edge + ' or anything less',
@@ -130650,6 +130700,8 @@ body.kids.party[data-look="aliens"] {
             .toggleClass('match-later', hasMatch(terms, i, canCombine))
             .toggleClass('is-zero', isZero(term))
             .data('kid', { eqIdx, side, i })
+          // the ± says it already: no + in front
+          if (term.op === '+' && term.text.startsWith('addSubtract(')) tile.prev('td').addClass('no-plus')
         })
       }
     })
@@ -130863,6 +130915,148 @@ body.kids.party[data-look="aliens"] {
     if (theme === THEMES.aliens) shower.append('<div class="rocket"></div>')
     $('body').append(shower)
     setTimeout(() => shower.remove(), 4000)
+  }
+
+  // ---------- a number line for a solved inequality ----------
+
+  // A line under each solved inequality, for as long as it stays solved
+  function showNumberLines (solved) {
+    probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
+      const row = $('#problem-expression-' + i).parent()
+      const shows = solved && isInequality(eq) ? eq.toString() : ''
+      const old = row.children('.line-cell')
+      if (shows && old.data('shows') === shows) return // still the same answer: keep what they did
+      old.remove()
+      if (shows) row.append(numberLine(readAnswer(eq)).data('shows', shows))
+    })
+  }
+
+  /*
+   * The places a child can tap: whole numbers, and if the edge isn't one, a small mark in
+   * each gap that is just as far along (all the halves, say). The edge is never always in
+   * the same place, or there would be nothing to look for.
+   */
+  function lineMarks (edge) {
+    const whole = Math.round(edge)
+    const isWhole = isNear(edge, whole)
+    const low = isWhole ? whole : Math.floor(edge)
+    if (isWhole) {
+      const first = Math.abs(low) <= 4 ? -5 : low - 3 - Math.abs(low) % 5
+      return Array.from({ length: 11 }, (_, i) => ({ at: first + i, name: pretty(String(first + i)) }))
+    }
+    const first = low >= -3 && low <= 1 ? -3 : low - 1 - Math.abs(low) % 3
+    const marks = []
+    for (let n = first; n < first + 6; n++) {
+      marks.push({ at: n, name: pretty(String(n)) })
+      if (n < first + 5) marks.push({ at: n + edge - low, between: [n, n + 1] })
+    }
+    return marks
+  }
+
+  // The child builds the picture: where the edge is, whether it counts, which side works.
+  // After that, tapping any number tries it out.
+  function numberLine ({ letter, value, sign }) {
+    const edge = Number(value.evaluate())
+    const edgeName = pretty(value.toString())
+    const answer = letter + ' ' + pretty(sign) + ' ' + edgeName
+    const marks = lineMarks(edge)
+    const target = marks.findIndex(mark => isNear(mark.at, edge))
+    const works = at => isNear(at, edge) ? sign.length > 1 : (at < edge) === (sign[0] === '<')
+    // a mark between numbers reads as a decimal, but the edge the way they wrote it
+    const nameOf = mark => isNear(mark.at, edge) ? edgeName : mark.name || pretty(String(Number(mark.at.toFixed(2))))
+    const place = i => (i + 0.5) / marks.length * 100 + '%'
+    let step = 'edge'
+
+    const cell = $('<td class="line-cell"><div class="line-words" role="status"></div>' +
+      '<div class="line" role="group" aria-label="Number line"><i class="line-axis"></i><i class="line-shade"></i><i class="line-dot"></i></div>' +
+      '<div class="kids-choices line-choices"></div></td>')
+    const words = cell.find('.line-words')
+    const line = cell.find('.line')
+    const choices = cell.find('.line-choices')
+    const say = text => words.text(text)
+
+    marks.forEach((mark, i) => {
+      $('<button type="button"><i></i><span></span></button>').toggleClass('between', !mark.name)
+        .css({ left: place(i), width: 100 / marks.length + '%' })
+        .attr('aria-label', mark.name || 'between ' + mark.between.map(n => pretty(String(n))).join(' and '))
+        .on('click', event => tap(mark, $(event.currentTarget)))
+        .appendTo(line).find('span').text(mark.name || '')
+    })
+
+    function tap (mark, button) {
+      if (step === 'edge') findEdge(mark, button)
+      else if (step === 'side') chooseSide(mark, button)
+      else if (step === 'try') tryOut(mark, button)
+      else animateTile(choices, 'nope') // the question comes first
+    }
+
+    function findEdge (mark, button) {
+      if (!isNear(mark.at, edge)) {
+        animateTile(button, 'nope')
+        const { at, between } = marks[target]
+        const where = mark.name ? 'That’s ' + mark.name + '. ' : 'Not that gap. '
+        const decimal = pretty(String(Number(at.toFixed(2))))
+        if (between) say(where + (decimal === edgeName ? 'Look' : edgeName + ' is ' + decimal + ', so look') + ' between ' + between.map(n => pretty(String(n))).join(' and ') + '.')
+        else if (isNear(mark.at, -edge)) say(where + edgeName + ' is on the other side of 0.')
+        else say(where + 'Go ' + (edge > mark.at ? 'right' : 'left') + ' to find ' + edgeName + '.')
+        return
+      }
+      step = 'dot'
+      line.find('.line-dot').css('left', place(target)).addClass('shown')
+      say('That’s it! Now, does ' + edgeName + ' count? Is ' + edgeName + ' ' + pretty(sign) + ' ' + edgeName + ' true?')
+      const counts = sign.length > 1
+      for (const [text, yes] of [['Yes, fill the dot', true], ['No, leave it open', false]]) {
+        $('<button type="button"><i class="line-dot shown"></i></button>').append(document.createTextNode(text)).appendTo(choices)
+          .toggleClass('fills', yes).on('click', event => {
+            if (yes !== counts) {
+              animateTile($(event.currentTarget), 'nope')
+              say(counts
+                ? 'Look at the little line under the ' + sign[0] + '. It means “or equal to”, and ' + edgeName + ' equals ' + edgeName + '!'
+                : edgeName + ' is the same as ' + edgeName + ', not ' + (sign === '<' ? 'less' : 'more') + '. So does it count?')
+              return
+            }
+            step = 'side'
+            choices.empty()
+            line.find('.line-dot').toggleClass('filled', counts)
+            say('Right! Now tap any number that works in ' + answer + '.')
+          })
+      }
+    }
+
+    const check = mark => nameOf(mark) + ' ' + pretty(sign) + ' ' + edgeName
+
+    function chooseSide (mark, button) {
+      if (isNear(mark.at, edge)) {
+        say('That’s the dot. Tap a number on one side of it!')
+        return
+      }
+      if (!works(mark.at)) {
+        animateTile(button, 'nope')
+        say('Is ' + check(mark) + '? No! Try the other side of the dot.')
+        return
+      }
+      step = 'try'
+      const spot = (target + 0.5) / marks.length * 100
+      line.addClass(sign[0] === '<' ? 'to-left' : 'to-right')
+        .find('.line-shade').css(sign[0] === '<' ? { left: 0, right: 100 - spot + '%' } : { left: spot + '%', right: 0 }).addClass('shown')
+      say('Yes! Every number on the colored part works, and the arrow means it never ends. Tap any number to try it!')
+    }
+
+    function tryOut (mark, button) {
+      const good = works(mark.at)
+      line.children('button').removeClass('good bad').filter('.between').find('span').text('')
+      button.addClass(good ? 'good' : 'bad').find('span').text(nameOf(mark))
+      if (isNear(mark.at, edge)) {
+        say(good
+          ? edgeName + ' works too, because ' + pretty(sign) + ' means “or equal to”. That’s why the dot is filled.'
+          : edgeName + ' doesn’t work: it isn’t ' + (sign === '<' ? 'less' : 'more') + ' than itself. That’s why the dot is open.')
+      } else {
+        say(check(mark) + (good ? ' is true, so ' + nameOf(mark) + ' works!' : ' isn’t true, so ' + nameOf(mark) + ' doesn’t work.'))
+      }
+    }
+
+    say('Now show ' + answer + ' on the number line! Tap where ' + edgeName + ' goes.')
+    return cell
   }
 
   // ---------- in-page dialogs (browser popups are blocked in many previews) ----------
@@ -131462,6 +131656,7 @@ body.kids.party[data-look="aliens"] {
       const solved = isSolved()
       $('[id^="problem-expression-"]').toggleClass('solved', solved)
       const ends = showDeadEnds()
+      showNumberLines(solved)
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
@@ -131685,7 +131880,7 @@ body.kids.party[data-look="aliens"] {
   }
 
   const mathOf = text => $('<span class="step-math"></span>')
-    .html(guis.surroundTex(new expression.Expression(text).toTex().replace(/\+\s*\\pm/g, '\\pm')))
+    .html(guis.surroundTex(new expression.Expression(text).toTex()))
 
   function openSteps () {
     const problem = probWorkArea.problem
