@@ -129587,6 +129587,14 @@ body.kids.party[data-look="trucks"] {
 .prize-dots.many { flex-wrap: nowrap; gap: 2px; width: 220px; max-width: 100%; }
 .prize-dots.many i { flex: 1; width: auto; min-width: 0; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px #b27a00; }
 .kids-themes small { grid-template-columns: minmax(0, 1fr); width: 100%; text-align: center; }
+
+/* ---- the right answer, but not simple yet: kids.js ---- */
+.kids [id^="problem-expression-"].nearly { position: relative; padding-bottom: 46px; }
+.kids [id^="problem-expression-"].nearly::after {
+  content: 'That’s right! Can you make it simpler?'; position: absolute; right: 8px; bottom: 12px; left: 8px;
+  color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.2; text-align: center; pointer-events: none; animation: nudge .45s ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .kids [id^="problem-expression-"].nearly::after { animation: none; } }
 </style>
     </head>
     <body>
@@ -130149,6 +130157,7 @@ body.kids.party[data-look="trucks"] {
     'Simplify each tile before you combine it: 2·3 has to become 6 first.',
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
+    'Got a minus on the bottom, like 4/−5? Crunch Divide moves it to the top.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
     'Fractions with different bottoms, like 1/2 and 1/3? Drag one onto the other to find a bottom they can share.',
     'Solved one with a < or >? Then show your answer on the number line.',
@@ -130258,6 +130267,28 @@ body.kids.party[data-look="trucks"] {
   function hasLetterAlone (eq) {
     const [left, , right] = guis.splitComparison(eq.mathJsExpr)
     return left.isSymbolNode || (right !== undefined && right.isSymbolNode)
+  }
+
+  // Whether x = 12/15 has the right answer in it, simple or not
+  function isRight (problem, eq) {
+    if (isInequality(eq)) return problem.originalProblems.length === 1 && sameAnswers(problem)
+    const rule = asRule(eq)
+    if (!rule || lettersIn(eq).length !== 1) return false
+    if (!problem.kidsWhole && problem.originalProblems.length === 1) return matchesAnswers(eq, problem.problemsSolved || []) === true
+    try {
+      const value = Number(math.evaluate(rule.value))
+      if (problem.kidsWhole) return gap(problem.originalProblems[0], { [rule.letter]: value }) === 0
+      return (problem.problemsSolved || []).map(asRule).some(answer => answer && answer.letter === rule.letter &&
+        Math.abs(Number(math.evaluate(answer.value)) - value) < 1e-6)
+    } catch (e) { // it divides by 0, say
+      return false
+    }
+  }
+
+  // The right answer, but there's still something to simplify
+  function isNearlyDone (problem, eq) {
+    return !problem.originalProblems.some(original => original.toString() === eq.toString()) &&
+      deadEnd(problem, eq) === null && !isFinished(eq) && isRight(problem, eq)
   }
 
   // Compares numbers rather than text, so (5 + 1) / 2 and sqrt(13) count without
@@ -130724,11 +130755,36 @@ body.kids.party[data-look="trucks"] {
 
   // Nothing left to crunch, tidy or unwrap inside this term. A minus between two terms,
   // as in 5 - -3, isn't part of either one.
+  /*
+   * 4 / -5 -> -4 / 5, and -4 / -5 -> 4 / 5. Returns null if the minus is already on top or
+   * there isn't one. A single minus can stay where it is: 4 / -5 is a fine answer.
+   */
+  function tidyMinus (node) {
+    const before = withoutParens(node)
+    const whole = isMinus(before) && withoutParens(before.args[0])
+    const product = readProduct(whole || before, true)
+    if (whole) product.minus = !product.minus
+    if (product.bottom.length === 0 || mentions(before, 'addSubtract')) return null
+    const text = productToText(product)
+    if (text === before.toString() || !/-/.test(before.toString())) return null
+    const hasMinusBelow = part => { // on the bottom, or around the whole fraction
+      const inner = withoutParens(part)
+      if (isMinus(inner)) return isProduct(withoutParens(inner.args[0]))
+      if (!isProduct(inner)) return false
+      return hasMinusBelow(inner.args[0]) || (inner.op === '/' && dropMinus(inner.args[1]) !== null)
+    }
+    if (!hasMinusBelow(before)) return null
+    const change = pretty(before.toString()) + ' → ' + pretty(text)
+    return product.minus
+      ? { text, optional: true, note: 'Moved the minus to the top: ' + change }
+      : { text, note: 'Two minuses make a plus: ' + change }
+  }
+
   function isSimplified (term) {
     const node = math.parse(term.text)
     const inside = withoutParens(node)
     if (node.isParenthesisNode && (isSum(inside) || isProduct(inside))) return false
-    return ['multiply', 'divide', 'add', 'tidy'].every(step => crunchOnce(inside, step) === null)
+    return ['multiply', 'divide', 'add', 'tidy'].every(step => crunchOnce(inside, step) === null) && tidyMinus(inside) === null
   }
 
   function crunchSum (terms, step) {
@@ -130892,7 +130948,7 @@ body.kids.party[data-look="trucks"] {
     const sides = readSides(eq)
     const steps = Object.keys(CRUNCH).concat('tidyMultiply', 'simplifyParens')
     return !hasMatches(eq) && sides[0].concat(sides[2] || []).every(term =>
-      steps.every(stepName => trySimplifyTerm(term, stepName) === null) && !shouldShareDivide(term))
+      steps.every(stepName => (trySimplifyTerm(term, stepName) || [{ optional: true }])[0].optional) && !shouldShareDivide(term))
   }
 
   // ---------- one step on one tile ----------
@@ -130920,6 +130976,8 @@ body.kids.party[data-look="trucks"] {
       const text = done.text
       note = done.note
       if (text === null) {
+        const tidied = stepName === 'crunchDivide' ? tidyMinus(inside) : null
+        if (tidied) return [{ ...tidied, op: term.op, text: before.isParenthesisNode ? '(' + tidied.text + ')' : tidied.text }]
         const fixed = stepName === 'crunchAdd' ? fixSign(term) : null
         return fixed && [fixed]
       }
@@ -131161,6 +131219,8 @@ body.kids.party[data-look="trucks"] {
       say('Nothing left to simplify! But one equation isn’t enough to find ' + lettersIn(eqs[0]).join(' and ') + '.')
     } else if (eqs.length > 1 && rest.every(eq => hasLetterAlone(eq) && isFinished(eq))) {
       say('Nothing left to simplify here! Work on the other equation now.')
+    } else if (shown.find('.nearly').length > 0) {
+      say('That’s right! ' + (shown.find('.nearly .can-match').length > 0 ? 'Combine the glowing tiles' : 'Try a glowing button') + ' to make it simpler.')
     } else if (shown.find('.can-match.is-zero').length > 0) {
       say('Zero goes with anything! Drag the 0 onto any tile on its side.')
     } else if (shown.find('.can-match').length > 0) {
@@ -131938,6 +131998,7 @@ body.kids.party[data-look="trucks"] {
       snap: step <= 2 ? step / 2 : step / 5,
       guesses: [],
       found: [],
+      keyText: problem.originalProblems[0].toString(),
       texts: problem.currentProblemsState.map(String)
     }
   }
@@ -131981,7 +132042,7 @@ body.kids.party[data-look="trucks"] {
   }
 
   const showCurveKey = () => curve.panel.find('.graph-key').empty().append(
-    $('<span></span>').text('left side − right side of ' + spacedText(curve.keyText || curve.texts[0]).replace(/ /g, '\u00a0')).prepend('<i class="curve-key"></i>'))
+    $('<span></span>').text('left side − right side of ' + spacedText(curve.keyText).replace(/ /g, '\u00a0')).prepend('<i class="curve-key"></i>'))
 
   const listOf = values => values.map(x => curve.letter + ' = ' + numberName(x)).join(' and ')
 
@@ -132832,6 +132893,8 @@ body.kids.party[data-look="trucks"] {
       original.apply(this, arguments)
       const solved = isSolved()
       $('[id^="problem-expression-"]').toggleClass('solved', solved)
+      const nearly = this.currentProblemsState.map(eq => !solved && isNearlyDone(this, eq))
+      nearly.forEach((isNearly, i) => $('#problem-expression-' + i).toggleClass('nearly', isNearly))
       const ends = showDeadEnds()
       showNumberLines(solved)
       const end = this.currentProblemsState.map(eq => deadEnd(this, eq)).find(Boolean)
@@ -132850,7 +132913,7 @@ body.kids.party[data-look="trucks"] {
             earnPrize()
           }
         } else if (celebrated || ended) hideBubble() // undone, so what it said no longer fits
-        if (celebrated) $('#kids-solved').text('')
+        $('#kids-solved').text(nearly.includes(true) ? 'That’s right! Can you make it simpler?' : '')
         ended = Boolean(ends)
         celebrated = false
       }
