@@ -189,23 +189,16 @@ class Expression extends GuiObj {
 
   handleDragDrop (appliedOperation, argumentExpr) {
     debugLog('Start drag drop', this.toString(), 'arg:', argumentExpr.toString())
-    const splittedEq = guis.splitComparison(this.mathJsExpr)
-    let leftSideExpr = splittedEq[0]
-    let comparator = splittedEq[1]
-    let rightSideExpr = splittedEq[2]
-
-    if (guis.PLUS_OPS.includes(appliedOperation)) {
-      leftSideExpr = tryReverseOperationOnTerms(appliedOperation, argumentExpr, leftSideExpr)
-      rightSideExpr = tryReverseOperationOnTerms(appliedOperation, argumentExpr, rightSideExpr)
-    } else if (guis.MULT_OPS.includes(appliedOperation)) {
-      leftSideExpr = processTermsForDragDropMult(appliedOperation, argumentExpr, leftSideExpr)
-      rightSideExpr = processTermsForDragDropMult(appliedOperation, argumentExpr, rightSideExpr)
-      // multiplying or dividing by a negative turns an inequality around (= stays =)
-      if (argumentExpr.variables.length === 0 && argumentExpr.mathJsExpr.evaluate() < 0) {
-        comparator = reverseOperation(comparator)
-      }
-    }
-    this.setExpr(math.parse(leftSideExpr.toString() + comparator + rightSideExpr.toString()))
+    // multiplying or dividing by a negative turns an inequality around (= stays =)
+    const turnsAround = guis.MULT_OPS.includes(appliedOperation) &&
+      argumentExpr.variables.length === 0 && argumentExpr.mathJsExpr.evaluate() < 0
+    const parts = guis.splitComparison(this.mathJsExpr).map((part, i) => {
+      if (i % 2 === 1) return turnsAround ? reverseOperation(part) : part
+      if (guis.PLUS_OPS.includes(appliedOperation)) return tryReverseOperationOnTerms(appliedOperation, argumentExpr, part)
+      if (guis.MULT_OPS.includes(appliedOperation)) return processTermsForDragDropMult(appliedOperation, argumentExpr, part)
+      return part
+    })
+    this.setExpr(math.parse(parts.map(String).join('')))
     this.onModify()
   }
 
@@ -1207,6 +1200,8 @@ function getVariablesStatic (mathJsExpr) {
         vars = vars.concat(getVariablesStatic(mathJsExpr.args[i]))
       }
       return vars
+    } else if (mathJsExpr.isRelationalNode) { // 1 < x < 5
+      return mathJsExpr.params.flatMap(getVariablesStatic)
     } else if (mathJsExpr.isArrayNode) {
       let vars = getVariablesStatic(mathJsExpr.items[0])
       for (let i = 1; i < mathJsExpr.items.length; i++) {
@@ -1584,11 +1579,8 @@ function applyFunctionLeftAndRight (func, expr) {
   // not sure why this works better with 2 iterations (added specifically for simplifyNumDenoms)
   const splitted = guis.splitComparison(expr)
 
-  const left = func(splitted[0])
-  const op = splitted[1] ? splitted[1] : ''
-  const right = splitted[2] ? func(splitted[2]) : ''
-  const postAppliedStr = left.toString() + op + right.toString()
-  return math.parse(postAppliedStr)
+  // every other one is a comparator
+  return math.parse(splitted.map((part, i) => i % 2 === 0 ? func(part).toString() : part).join(''))
 }
 
 function fixSingleEqualsToDouble (equationText) {
@@ -2306,19 +2298,10 @@ class ProblemWorkingArea {
   getDragStartHandler () {
     const theThis = this
     const dragHandler = function () {
-      let otherSideClass = null
-      if ($(this).closest('.side-0').length > 0) {
-        otherSideClass = 'side-2'
-      } else if ($(this).closest('.side-2').length > 0) {
-        otherSideClass = 'side-0'
-      } else {
-        console.log("Error: couldn't find side of dragged item")// TODO remove debug
-      }
-      console.log('otherSideClass', otherSideClass)// TODO remove debug
-      // TODO how to also filter down to just the other side of THIS equation, not all equations? maybe add data attributes to the droppables to specify which equation they belong to and then match that with the dragged item's equation?
-      // TODO also, when clearing the droppable class, the equation not dropped onto doesn't clear
+      // 1 < x < 5 has two other sides
+      const otherSides = $(this).closest('[class^="side-"]').siblings('[class^="side-"]')
       // for opposite side, show drop target to invert sign of add/mult
-      $('.' + otherSideClass).droppable({
+      otherSides.droppable({
         hoverClass: 'ui-droppable-active',
         // intersect is the default and doesn't work great when the two objects are of different sizes,
         // pointer makes it so that it just depends on where the mouse is
@@ -2333,9 +2316,6 @@ class ProblemWorkingArea {
           $('#' + DROP_EXPLAINER_ID).text(DRAG_DROP_INSTRUCTION)
         }
       })
-      if ($('.' + otherSideClass).length > 1) {
-        console.log('Error: found multiple elements for other side dropping; count ' + $('.' + otherSideClass).length)
-      }
       $('.' + ACTION_BUTTON_CLASS).droppable({
         hoverClass: 'ui-droppable-active',
         // intersect is the default and doesn't work great when the two objects are of different sizes,
@@ -2779,7 +2759,15 @@ const math = require('mathjs/lib/browser/math.js')
 const { debugLog } = require('./DebugStuff')
 const { TermAndOp } = require('./TermAndOp')
 
+const RELATIONS = { equal: '==', smaller: '<', smallerEq: '<=', larger: '>', largerEq: '>=' }
+
+// [left, comparator, right], or [1, '<', x, '<', 5] for 1 < x < 5
 function splitComparison (equation) {
+  if (equation.isRelationalNode) {
+    return equation.params.flatMap((part, i) => i === 0
+      ? [reparseSubarg(part)]
+      : [RELATIONS[equation.conditionals[i - 1]], reparseSubarg(part)])
+  }
   return splitFormulaOperationTerms(equation, EQ_CMP_OPS, true)
 }
 
@@ -129080,7 +129068,7 @@ body.kids {
 /* ---- tiles ---- */
 .kids .expression-table { border: 0; margin: 0 auto; font-size: 25px; }
 .kids .expression-table mjx-container { margin: 0 !important; }
-.kids .side-0, .kids .side-2 { padding: 26px 12px 8px; border-radius: 18px; border: 3px dashed transparent; }
+.kids :is(.side-0, .side-2, .side-4) { padding: 26px 12px 8px; border-radius: 18px; border: 3px dashed transparent; }
 .kids .draggable-term {
   --tile: #6f86a3;
   position: relative;
@@ -129116,8 +129104,8 @@ body.kids {
 
 /* ---- drop targets ---- */
 .kids .ui-droppable { border-style: dashed; }
-.kids .side-0.ui-droppable, .kids .side-2.ui-droppable { background: var(--slot); border-color: var(--slot-line); }
-.kids .side-0.ui-droppable-active, .kids .side-2.ui-droppable-active { background: var(--slot-hover); }
+.kids :is(.side-0, .side-2, .side-4).ui-droppable { background: var(--slot); border-color: var(--slot-line); }
+.kids :is(.side-0, .side-2, .side-4).ui-droppable-active { background: var(--slot-hover); }
 .kids .draggable-term.ui-droppable { border-style: solid; }
 .kids .draggable-term.tile-hover { background: color-mix(in srgb, var(--tile) 40%, #fff); }
 
@@ -129159,8 +129147,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .party .can-match { animation: glow .8s ease-in-out infinite alternate; }
 .party .frost-chip { background: #e3f6ff; }
 .party #kids-legend { padding: 6px 14px; border-radius: 14px; background: #fff; color: #17264d; }
-.kids.party .side-0.ui-droppable, .kids.party .side-2.ui-droppable { background: var(--button); border-color: #ffd95a; }
-.kids.party .side-0.ui-droppable-active, .kids.party .side-2.ui-droppable-active { background: var(--slot-hover); }
+.kids.party :is(.side-0, .side-2, .side-4).ui-droppable { background: var(--button); border-color: #ffd95a; }
+.kids.party :is(.side-0, .side-2, .side-4).ui-droppable-active { background: var(--slot-hover); }
 @keyframes glow {
   from { box-shadow: 0 0 6px 2px #ffd95a; }
   to { box-shadow: 0 0 24px 9px #ffd95a; }
@@ -129218,7 +129206,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 
 @media (max-width: 600px) {
   .kids [id^="problem-expression-"] { padding: 40px 4px 20px; }
-  .kids .side-0, .kids .side-2 { padding: 24px 2px 6px; }
+  .kids :is(.side-0, .side-2, .side-4) { padding: 24px 2px 6px; }
   .kids .draggable-term { min-width: 30px; padding: 16px 4px 6px; }
   .kids .draggable-multiplicand { padding: 3px 5px; }
   .kids .draggable-term > .hat { width: 34px; height: 26px; margin-left: -17px; top: -17px; }
@@ -129230,7 +129218,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids.tabbed #kids-bubble { min-height: 24px; margin-bottom: 4px; font-size: 18px; line-height: 24px; }
 .kids.tabbed .problem-display-table > tbody > tr { gap: 8px; }
 .kids.tabbed [id^="problem-expression-"] { padding: 22px 4px 8px; }
-.kids.tabbed .side-0, .kids.tabbed .side-2 { padding-top: 20px; }
+.kids.tabbed :is(.side-0, .side-2, .side-4) { padding-top: 20px; }
 .kids.tabbed [id^="problem-buttons-"] { margin-top: 4px; }
 .kids.tabbed [id^="problem-buttons-"] tbody { gap: 8px 10px; }
 .kids.tabbed .kids-group { font-size: 16px; line-height: 20px; }
@@ -129355,20 +129343,20 @@ body.kids.party[data-look="trucks"] {
 }
 
 /* The way across the =, open while a tile of that equation is being dragged */
-.kids .side-0 + td { position: relative; }
-.kids .side-0 + td > * { position: relative; }
-.kids:not([data-look="party"]) [id^="problem-expression-"]:has(.ui-draggable-dragging) .side-0 + td::before {
+.kids :is(.side-0, .side-2) + td { position: relative; }
+.kids :is(.side-0, .side-2) + td > * { position: relative; }
+.kids:not([data-look="party"]) [id^="problem-expression-"]:has(.ui-draggable-dragging) :is(.side-0, .side-2) + td::before {
   content: ''; position: absolute; left: 50%; top: 50%; width: 58px; height: 70px; margin: -35px 0 0 -29px;
   background: center / contain no-repeat; animation: pop .35s ease-out; pointer-events: none;
 }
-.kids[data-look="pets"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M3 68V29a26 26 0 0 1 52 0v39z' fill='%23fff3dc' stroke='%23a9692c' stroke-width='6'/%3E%3C/svg%3E") !important; }
-.kids[data-look="aliens"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cg fill='none' stroke-width='5'%3E%3Cellipse cx='29' cy='35' rx='26' ry='32' fill='%23e6ddff' stroke='%237a4be0'/%3E%3Cellipse cx='29' cy='35' rx='19' ry='24' stroke='%23b79cf5' stroke-dasharray='22 9'/%3E%3C/g%3E%3C/svg%3E") !important; }
-.kids.party:not([data-look="party"]) [id^="problem-expression-"]:has(.ui-draggable-dragging) .side-0 + td { color: #17264d; }
+.kids[data-look="pets"] :is(.side-0, .side-2) + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M3 68V29a26 26 0 0 1 52 0v39z' fill='%23fff3dc' stroke='%23a9692c' stroke-width='6'/%3E%3C/svg%3E") !important; }
+.kids[data-look="aliens"] :is(.side-0, .side-2) + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cg fill='none' stroke-width='5'%3E%3Cellipse cx='29' cy='35' rx='26' ry='32' fill='%23e6ddff' stroke='%237a4be0'/%3E%3Cellipse cx='29' cy='35' rx='19' ry='24' stroke='%23b79cf5' stroke-dasharray='22 9'/%3E%3C/g%3E%3C/svg%3E") !important; }
+.kids.party:not([data-look="party"]) [id^="problem-expression-"]:has(.ui-draggable-dragging) :is(.side-0, .side-2) + td { color: #17264d; }
 
-.kids[data-look="food"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M4 20h50v47H4z' fill='%23fff6ee' stroke='%23b82a35' stroke-width='5'/%3E%3Cpath d='M1 3h56v13a7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0z' fill='%23d9434d'/%3E%3Cpath d='M15 3h14v13a7 7 0 0 1-14 0zM43 3h14v13a7 7 0 0 1-14 0z' fill='%23ffd95a'/%3E%3C/svg%3E") !important; }
-.kids[data-look="sea"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cellipse cx='29' cy='35' rx='20' ry='26' fill='%23dff8fb'/%3E%3Cg fill='%238fdce8' stroke='%230d6f80' stroke-width='2.5'%3E%3Ccircle cx='29' cy='7' r='5.5'/%3E%3Ccircle cx='43' cy='13' r='4.5'/%3E%3Ccircle cx='51' cy='26' r='5.5'/%3E%3Ccircle cx='52' cy='41' r='4'/%3E%3Ccircle cx='45' cy='55' r='5.5'/%3E%3Ccircle cx='31' cy='63' r='4.5'/%3E%3Ccircle cx='16' cy='57' r='5.5'/%3E%3Ccircle cx='7' cy='45' r='4.5'/%3E%3Ccircle cx='6' cy='30' r='5.5'/%3E%3Ccircle cx='14' cy='15' r='4.5'/%3E%3C/g%3E%3C/svg%3E") !important; }
-.kids[data-look="dinos"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M2 69 5 40 1 30 9 16l10-9 9-6 13 5 10 11 5 16-3 9 3 27z' fill='%237d6753'/%3E%3Cpath d='M11 69V40l5-14 13-10 13 10 5 14v29z' fill='%23fff4e0'/%3E%3C/svg%3E") !important; }
-.kids[data-look="trucks"] .side-0 + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M1 1h56v68H1z' fill='%23fff'/%3E%3Cpath d='M1 1h8v8H1zM17 1h8v8h-8zM33 1h8v8h-8zM49 1h8v8h-8zM9 9h8v8H9zM25 9h8v8h-8zM41 9h8v8h-8zM1 17h8v8H1zM49 17h8v8h-8zM1 33h8v8H1zM49 33h8v8h-8zM1 49h8v8H1zM49 49h8v8h-8z' fill='%231d2127'/%3E%3Cpath d='M1 1h56v68H1z' fill='none' stroke='%231d2127' stroke-width='2'/%3E%3C/svg%3E") !important; }
+.kids[data-look="food"] :is(.side-0, .side-2) + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M4 20h50v47H4z' fill='%23fff6ee' stroke='%23b82a35' stroke-width='5'/%3E%3Cpath d='M1 3h56v13a7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0 7 7 0 0 1-14 0z' fill='%23d9434d'/%3E%3Cpath d='M15 3h14v13a7 7 0 0 1-14 0zM43 3h14v13a7 7 0 0 1-14 0z' fill='%23ffd95a'/%3E%3C/svg%3E") !important; }
+.kids[data-look="sea"] :is(.side-0, .side-2) + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cellipse cx='29' cy='35' rx='20' ry='26' fill='%23dff8fb'/%3E%3Cg fill='%238fdce8' stroke='%230d6f80' stroke-width='2.5'%3E%3Ccircle cx='29' cy='7' r='5.5'/%3E%3Ccircle cx='43' cy='13' r='4.5'/%3E%3Ccircle cx='51' cy='26' r='5.5'/%3E%3Ccircle cx='52' cy='41' r='4'/%3E%3Ccircle cx='45' cy='55' r='5.5'/%3E%3Ccircle cx='31' cy='63' r='4.5'/%3E%3Ccircle cx='16' cy='57' r='5.5'/%3E%3Ccircle cx='7' cy='45' r='4.5'/%3E%3Ccircle cx='6' cy='30' r='5.5'/%3E%3Ccircle cx='14' cy='15' r='4.5'/%3E%3C/g%3E%3C/svg%3E") !important; }
+.kids[data-look="dinos"] :is(.side-0, .side-2) + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M2 69 5 40 1 30 9 16l10-9 9-6 13 5 10 11 5 16-3 9 3 27z' fill='%237d6753'/%3E%3Cpath d='M11 69V40l5-14 13-10 13 10 5 14v29z' fill='%23fff4e0'/%3E%3C/svg%3E") !important; }
+.kids[data-look="trucks"] :is(.side-0, .side-2) + td::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 70'%3E%3Cpath d='M1 1h56v68H1z' fill='%23fff'/%3E%3Cpath d='M1 1h8v8H1zM17 1h8v8h-8zM33 1h8v8h-8zM49 1h8v8h-8zM9 9h8v8H9zM25 9h8v8h-8zM41 9h8v8h-8zM1 17h8v8H1zM49 17h8v8h-8zM1 33h8v8H1zM49 33h8v8h-8zM1 49h8v8H1zM49 49h8v8h-8z' fill='%231d2127'/%3E%3Cpath d='M1 1h56v68H1z' fill='none' stroke='%231d2127' stroke-width='2'/%3E%3C/svg%3E") !important; }
 
 /* Aliens float up with a rocket instead of falling, and sea creatures swim up */
 .kids:is([data-look="aliens"], [data-look="sea"]) .hat-party .hat { top: auto; bottom: -50px; animation-name: rise; }
@@ -129442,6 +129430,7 @@ body.kids.party[data-look="trucks"] {
 .line-axis::before, .line-axis::after { content: ''; position: absolute; top: -5px; width: 10px; height: 10px; border: solid #17264d; border-width: 4px 4px 0 0; transform: rotate(45deg); right: 1px; }
 .line-axis::before { right: auto; left: 1px; transform: rotate(-135deg); }
 .line-shade { position: absolute; top: 33px; height: 14px; background: var(--go); transform: scaleX(0); transition: transform .6s ease-out; }
+.to-both .line-shade { transform-origin: center; }
 .to-left .line-shade { transform-origin: right; }
 .to-right .line-shade { transform-origin: left; }
 .line-shade.shown { transform: none; }
@@ -130080,6 +130069,25 @@ body.kids.party[data-look="trucks"] {
         '(x + 2)^2 > x^2 + 24'
       ]
     },
+    'In Between': {
+      Easy: [
+        '1 < x + 2 < 6', '3 <= x - 1 <= 8', '4 < 2*x < 12', '-6 <= 3*x <= 9', '5 < x + 4 < 11',
+        '1 < x/2 < 4', '3 < 2*x + 1 < 9', '2 <= 3*x - 4 <= 11', '-1 < x - 5 <= 3', '7 <= 4*x + 3 < 23',
+        '0 <= x/3 <= 2', '-8 < 2*x - 2 < 4', '10 > x + 6 > 2', '-4 < -2*x < 6', '1 <= 5 - x <= 8'
+      ],
+      Medium: [
+        '-9 <= 3*(x - 2) < 12', '5 < 2*x + 3*x - 10 <= 20', '-5 < 3 - 2*x < 9', '2 <= x/3 + 1 <= 4', '-12 < -4*(x + 1) < 8',
+        '1 < (x + 5)/2 <= 6', '7 - 3 < 2*x + 6 <= 8 + 6', '-20 <= 7*x - 2*x + 5 <= 30', '-1 <= 5 - x/2 < 7', '10 < 4*(x + 3) - 2*x < 20',
+        '-7 < -(x - 4) <= 2', '0 < 6*x - 2*(x + 8) < 16', '-6 <= -x/2 - 3 <= 1', '13 > 5*x - 2 > -12', '3 <= (2*x - 1)/3 <= 5'
+      ],
+      Hard: [
+        '-11 < 4 - 3*(x + 2) <= 10', '2 < 3*x/4 - x/2 <= 4', '-14 <= 2*(x - 3) - 5*x + 4 < 10',
+        '1 <= (x - 2)/(-3) <= 4', '-3 < (3*x + 5)/2 - x < 4', '12 <= 5*(2*x - 1) - 3*(x - 1) <= 40',
+        '-4 < 6 - 5*x/3 < 11', '-2*(5 - 1) <= 4*x - 2*(3*x - 1) < 12', '5 < (x + 4)/2 + x/4 <= 8',
+        '-30 < 3*(x - (2*x + 4)) < 3', '1/2 < (x - 1)/4 <= 5/2', '-11 <= 5 - (3*x + 2*(x - 2)) <= 19',
+        '2 > 7*x/2 - 3*(x + 1) > -5', '0 <= (8 - 2*x)/3 < 6', '-1/2 < x/3 - (x - 2)/2 < 3/2'
+      ]
+    },
     'Two Equations': {
       Easy: [
         'x + y = 5; x - y = 1', 'y = 2*x; x + y = 9', 'x = y + 3; x + y = 11', 'x + y = 10; x - y = 4', 'y = x + 2; 2*x + y = 14',
@@ -130140,6 +130148,7 @@ body.kids.party[data-look="trucks"] {
     Negatives: { Easy: '7', Medium: '7–8', Hard: '8–9' },
     Squares: { Easy: '8–9', Medium: '9–10', Hard: '9–11' },
     Inequalities: { Easy: '7–8', Medium: '8–9', Hard: '9–10' },
+    'In Between': { Easy: '8–9', Medium: '9', Hard: '9–10' },
     'Two Equations': { Easy: '8', Medium: '8–9', Hard: '9–10' },
     Tricky: { Easy: '7–8', Medium: '8', Hard: '9' }
   }
@@ -130158,6 +130167,7 @@ body.kids.party[data-look="trucks"] {
     'Drag a tile across the = to do the opposite to both sides. Grab it by its edge!',
     'Drag a tile onto a dashed button to change just that tile.',
     'Got a minus on the bottom, like 4/−5? Crunch Divide moves it to the top.',
+    'Two signs, like 1 < x + 2 < 5? Get the letter alone in the middle. Every move happens to all three parts.',
     'Drag a number out of a tile, like the 3 in 3·x, to divide both sides by it.',
     'Fractions with different bottoms, like 1/2 and 1/3? Drag one onto the other to find a bottom they can share.',
     'Solved one with a < or >? Then show your answer on the number line.',
@@ -130256,16 +130266,27 @@ body.kids.party[data-look="trucks"] {
 
   function readSides (eq) {
     const parts = guis.splitComparison(eq.mathJsExpr)
-    return parts.length === 3
-      ? { 0: readTerms(parts[0]), 2: readTerms(parts[2]), comparator: parts[1] }
-      : { 0: readTerms(parts[0]) }
+    const sides = parts.length > 1 ? { comparator: parts[1] } : {}
+    for (let i = 0; i < parts.length; i += 2) sides[i] = readTerms(parts[i])
+    return sides
   }
+
+  const SIDES = [0, 2, 4] // the last one is only for 1 < x < 5
+  const allSides = eq => {
+    const sides = readSides(eq)
+    return SIDES.filter(side => sides[side]).map(side => sides[side])
+  }
+
+  // 1 < 2x + 1 < 5: two inequalities at once, so whatever happens to one part happens to all three
+  const isBetween = eq => guis.splitComparison(eq.mathJsExpr).length === 5
+  const everySide = eq => isBetween(eq) ? 'all three parts' : 'both sides'
 
   const lettersIn = eq => [...new Set(eq.mathJsExpr.filter((n, path) => n.isSymbolNode && path !== 'fn').map(n => n.name))]
 
   // Bare: (x) still has to be unwrapped
   function hasLetterAlone (eq) {
     const [left, , right] = guis.splitComparison(eq.mathJsExpr)
+    if (isBetween(eq)) return right.isSymbolNode // the one in the middle
     return left.isSymbolNode || (right !== undefined && right.isSymbolNode)
   }
 
@@ -130343,6 +130364,10 @@ body.kids.party[data-look="trucks"] {
 
   // Whether an equation or inequality is true when its letters have these values
   function holds (eq, values) {
+    if (isBetween(eq)) {
+      const [low, first, middle, second, high] = guis.splitComparison(eq.mathJsExpr).map(String)
+      return [low + first + middle, middle + second + high].every(half => holds({ mathJsExpr: math.parse(half) }, values))
+    }
     const difference = gap(eq, values)
     const comparator = comparatorOf(eq)
     return difference === 0 ? comparator.includes('=') : comparator[0] === (difference < 0 ? '<' : '>')
@@ -130356,10 +130381,10 @@ body.kids.party[data-look="trucks"] {
     try {
       const tries = {}
       for (const eq of problem.currentProblemsState) {
-        const [left, , right] = guis.splitComparison(eq.mathJsExpr)
-        const [letter, other] = left.isSymbolNode ? [left, right] : [right, left]
-        const edge = other.evaluate()
-        tries[letter.name] = (tries[letter.name] || []).concat([0, 0.01, -0.01, 1, -1, 1000, -1000].map(step => edge + step))
+        const { letter, edges } = readAnswer(eq)
+        for (const { value } of edges) {
+          tries[letter] = (tries[letter] || []).concat([0, 0.01, -0.01, 1, -1, 1000, -1000].map(step => value.evaluate() + step))
+        }
       }
       let guesses = [{}]
       for (const letter in tries) {
@@ -130374,17 +130399,46 @@ body.kids.party[data-look="trucks"] {
 
   const solvedRanges = () => probWorkArea.problem.currentProblemsState.filter(isInequality).map(answerInWords).join(', and ')
 
-  // x > 3 and 3 < x both give { letter: 'x', sign: '>', value: 3 }
+  /*
+   * x > 3 and 3 < x both have one edge, { sign: '>', value: 3 }, and 1 < x < 5 has two: more
+   * than 1, less than 5, the smaller first. `shown` is the sign the way it's written there,
+   * and `put` writes the answer with a number in place of the letter.
+   */
   function readAnswer (eq) {
-    const [left, comparator, right] = guis.splitComparison(eq.mathJsExpr)
-    return left.isSymbolNode
-      ? { letter: left.name, value: right, sign: comparator }
-      : { letter: right.name, value: left, sign: TURNED[comparator] }
+    const parts = guis.splitComparison(eq.mathJsExpr)
+    const [left, comparator, right, second, last] = parts
+    const at = last || !left.isSymbolNode ? 2 : 0
+    const edges = last
+      ? [{ value: left, sign: TURNED[comparator], shown: comparator }, { value: last, sign: second, shown: second }]
+      : [at === 0 ? { value: right, sign: comparator, shown: comparator } : { value: left, sign: TURNED[comparator], shown: TURNED[comparator] }]
+    if (last && edges[0].sign[0] === '<') edges.reverse()
+    const put = name => last
+      ? parts.map((part, i) => i === at ? name : pretty(part.toString())).join(' ')
+      : name + ' ' + pretty(edges[0].sign) + ' ' + pretty(edges[0].value.toString())
+    return { letter: parts[at].name, edges, put }
+  }
+
+  // 'none' if nothing fits, like 5 < x < 1, or 'one' for 3 ≤ x ≤ 3
+  function narrowness ({ edges }) {
+    if (edges.length < 2) return null
+    const [low, high] = edges.map(edge => Number(edge.value.evaluate()))
+    if (!isNear(low, high)) return low > high ? 'none' : null
+    return edges.every(edge => edge.sign.length > 1) ? 'one' : 'none'
   }
 
   // x > 3, 3 < x: 'x can be anything more than 3'
   function answerInWords (eq) {
-    const { letter, value, sign } = readAnswer(eq)
+    const answer = readAnswer(eq)
+    const { letter, edges } = answer
+    if (edges.length > 1) {
+      const [low, high] = edges.map(({ value }) => pretty(value.toString()))
+      if (narrowness(answer) === 'one') return letter + ' can only be ' + low
+      const [hasLow, hasHigh] = edges.map(({ sign }) => sign.length > 1)
+      return letter + ' can be anything ' + (hasLow === hasHigh
+        ? (hasLow ? 'from ' + low + ' to ' + high : 'between ' + low + ' and ' + high)
+        : (hasLow ? low + ' or more' : 'more than ' + low) + (hasHigh ? ', up to ' + high : ', but less than ' + high))
+    }
+    const [{ value, sign }] = edges
     const edge = pretty(value.toString())
     return letter + ' can be ' + {
       '<': 'anything less than ' + edge,
@@ -130421,7 +130475,10 @@ body.kids.party[data-look="trucks"] {
     try {
       const [left, , right] = guis.splitComparison(eq.mathJsExpr)
       if (negativeRoot(eq) && problem.originalProblems.length === 1 && hasNoRealAnswer(problem.originalProblems[0])) return 'never'
-      const same = left.toString() === right.toString()
+      const same = !isBetween(eq) && left.toString() === right.toString()
+      if (isBetween(eq) && hasLetterAlone(eq) && isFinished(eq) && lettersIn(eq).length === 1) {
+        return narrowness(readAnswer(eq)) === 'none' && sameAnswers(problem) ? 'never' : null // 5 < x < 1
+      }
       if (!same && eq.mathJsExpr.filter(n => n.isSymbolNode).length > 0) return null
       if (!isFinished(eq)) return null
       if (isInequality(eq)) {
@@ -130495,8 +130552,7 @@ body.kids.party[data-look="trucks"] {
   const hasMatch = (terms, i, test) => terms.some((other, j) => j !== i && test(terms[i], other))
 
   function hasMatches (eq) {
-    const sides = readSides(eq)
-    return [sides[0], sides[2] || []].some(terms => terms.some((term, i) => hasMatch(terms, i, canCombine)))
+    return allSides(eq).some(terms => terms.some((term, i) => hasMatch(terms, i, canCombine)))
   }
 
   function coefToText (coef, kind) {
@@ -130944,10 +131000,26 @@ body.kids.party[data-look="trucks"] {
   }
 
   // No tile has anything left to crunch, tidy, unwrap or share out, and none can combine
+  /*
+   * In 1 < -x < 5 the letter has to stay in the middle, so its minus can't go by moving x
+   * across. Tidy Terms shows the -1 that's hiding in there, and that can be dragged out.
+   */
+  const middleOf = eq => isBetween(eq) ? guis.splitComparison(eq.mathJsExpr)[2].toString().replace(/\s/g, '') : ''
+  const hidesMinusOne = eq => /^-[a-z]$/i.test(middleOf(eq))
+  const showsMinusOne = eq => /^-1\*[a-z]$/i.test(middleOf(eq))
+
+  // What a button does to one tile of this equation, or null if nothing
+  function trySimplifyIn (eq, term, stepName, piece) {
+    const letter = term.text.replace('-', '')
+    if (stepName === 'tidyMultiply' && hidesMinusOne(eq) && lettersIn(eq).includes(letter)) {
+      return [{ op: '+', text: '-1 * ' + letter, note: '−' + letter + ' is really −1·' + letter + '. Now you can drag the −1 out!' }]
+    }
+    return trySimplifyTerm(term, stepName, piece)
+  }
+
   function isFinished (eq) {
-    const sides = readSides(eq)
     const steps = Object.keys(CRUNCH).concat('tidyMultiply', 'simplifyParens')
-    return !hasMatches(eq) && sides[0].concat(sides[2] || []).every(term =>
+    return !hasMatches(eq) && allSides(eq).flat().every(term =>
       steps.every(stepName => (trySimplifyTerm(term, stepName) || [{ optional: true }])[0].optional) && !shouldShareDivide(term))
   }
 
@@ -130961,6 +131033,10 @@ body.kids.party[data-look="trucks"] {
   function simplifyTerm (term, stepName, piece) {
     const before = math.parse(term.text)
     const inside = withoutParens(before)
+    if (stepName === 'simplifyParens' && isMinus(before) && before.args[0].isParenthesisNode && isSum(withoutParens(before.args[0]))) {
+      // -(x - 4) at the start of a side keeps its minus in the tile
+      return simplifyTerm({ op: term.op === '-' ? '+' : '-', text: before.args[0].toString() }, stepName)
+    }
     if (stepName === 'simplifyParens' && before.isParenthesisNode) {
       // a minus in front flips everything as it comes out of the parentheses
       return readTerms(inside).map(t => ({
@@ -131076,7 +131152,7 @@ body.kids.party[data-look="trucks"] {
         return
       }
       eq.kidsLastDrawn = eq.toString()
-      for (const side of [0, 2]) {
+      for (const side of SIDES) {
         const terms = sides[side]
         const tiles = sideTiles(eqIdx, side)
         if (!terms || tiles.length !== terms.length) continue
@@ -131227,8 +131303,14 @@ body.kids.party[data-look="trucks"] {
       say('Glowing tiles with the same ' + theme.one + ' can combine. Drag one onto the other!')
     } else if (shown.find('.match-later').length > 0) {
       say('Some ' + theme.many + ' match, but simplify each tile first. Try a glowing button!')
+    } else if (hidesMinusOne(eqs[0])) {
+      say('There’s a −1 hiding in that minus! Drop the letter on Tidy Terms to see it.')
+    } else if (showsMinusOne(eqs[0])) {
+      say('Drag the −1 out of its tile and across a ' + pretty(comparatorOf(eqs[0])) + '.')
     } else if (shown.find('.would-help').length > 0) {
       say('No matching ' + theme.many + ' on the same side. Try a glowing button, or move a tile across.')
+    } else if (eqs.length === 1 && isBetween(eqs[0])) {
+      say('Get the letter alone in the middle! Drag a number from the middle across a ' + pretty(comparatorOf(eqs[0])) + '. It happens to all three parts.')
     } else {
       const sign = eqs.length === 1 ? pretty(comparatorOf(eqs[0])).replace('==', '=') : '='
       say('No matching ' + theme.many + ' on the same side. Try moving a tile across the ' + sign + '.')
@@ -131240,13 +131322,12 @@ body.kids.party[data-look="trucks"] {
     $('.would-help').removeClass('would-help')
     if (!party || isSolved()) return
     probWorkArea.problem.currentProblemsState.forEach((eq, eqIdx) => {
-      const sides = readSides(eq)
-      const terms = sides[0].concat(sides[2] || [])
+      const terms = allSides(eq).flat()
       for (const step of steps) {
         const [name, title] = [step.getName(), step.getHumanName()]
         let helps = false
         if (title in DRAG_ONLY) {
-          helps = terms.some(term => trySimplifyTerm(term, name) && !(name === 'crunchDivide' && isWaiting(term, terms)))
+          helps = terms.some(term => trySimplifyIn(eq, term, name) && !(showsMinusOne(eq) && lettersIn({ mathJsExpr: math.parse(term.text) }).length > 0) && !(name === 'crunchDivide' && isWaiting(term, terms)))
         } else {
           try {
             helps = name === 'solveforQuadratic' ? !readQuadratic(eq).problem : eq.doesSimplifyChange(name)
@@ -131324,7 +131405,7 @@ body.kids.party[data-look="trucks"] {
   function showNumberLines (solved) {
     probWorkArea.problem.currentProblemsState.forEach((eq, i) => {
       const row = $('#problem-expression-' + i).parent()
-      const shows = solved && isInequality(eq) ? eq.toString() : ''
+      const shows = solved && isInequality(eq) && narrowness(readAnswer(eq)) === null ? eq.toString() : ''
       const old = row.children('.line-cell')
       if (shows && old.data('shows') === shows) return // still the same answer: keep what they did
       old.remove()
@@ -131354,31 +131435,64 @@ body.kids.party[data-look="trucks"] {
     return marks
   }
 
-  // The child builds the picture: where the edge is, whether it counts, which side works.
+  /*
+   * The same for two edges. If they're too far apart for every whole number, it counts by
+   * twos, fives, tens... An edge that isn't on one of those gets a small mark, and so does
+   * the same spot in each other gap, as long as that fits.
+   */
+  function marksBetween (low, high) {
+    let by = 1
+    const count = () => Math.ceil(high / by) - Math.floor(low / by) + 3
+    for (let i = 0; count() > 13; i++) by = [2, 5, 10][i % 3] * 10 ** Math.floor(i / 3)
+    const spots = [low, high].map(edge => edge / by - Math.floor(edge / by)).filter(spot => !isNear(spot, 0) && !isNear(spot, 1))
+    const extra = spots.filter((spot, i) => i === 0 || !isNear(spot, spots[0])).sort((a, b) => a - b)
+    const everyGap = count() + extra.length * (count() - 1) <= 13
+    // spare room goes on both sides, never the same way, or the edges would always be in the same place
+    const spare = Math.max(0, (extra.length > 0 ? 6 : 11) - count())
+    const first = Math.floor(low / by) - 1 - Math.floor(Math.abs(low * 7 + high)) % (spare + 1)
+    const last = first + count() + spare - 1
+    const marks = []
+    for (let n = first; n <= last; n++) {
+      marks.push({ at: n * by, name: pretty(String(n * by)) })
+      if (n === last) break
+      for (const spot of extra) {
+        const at = (n + spot) * by
+        if (everyGap || isNear(at, low) || isNear(at, high)) marks.push({ at, between: [n * by, (n + 1) * by] })
+      }
+    }
+    return marks
+  }
+
+  const marksFor = edges => edges.length > 1 ? marksBetween(...edges.map(edge => edge.at)) : lineMarks(edges[0].at)
+  const withPlaces = edges => edges.map(edge => ({ ...edge, at: Number(edge.value.evaluate()), name: pretty(edge.value.toString()) }))
+
+  // The child builds the picture: where each edge is, whether it counts, which part works.
   // After that, tapping any number tries it out.
-  function numberLine ({ letter, value, sign }) {
-    const edge = Number(value.evaluate())
-    const edgeName = pretty(value.toString())
-    const answer = letter + ' ' + pretty(sign) + ' ' + edgeName
-    const marks = lineMarks(edge)
-    const target = marks.findIndex(mark => isNear(mark.at, edge))
-    const works = at => isNear(at, edge) ? sign.length > 1 : (at < edge) === (sign[0] === '<')
-    // a mark between numbers reads as a decimal, but the edge the way they wrote it
-    const nameOf = mark => isNear(mark.at, edge) ? edgeName : mark.name || pretty(String(Number(mark.at.toFixed(2))))
-    const place = i => (i + 0.5) / marks.length * 100 + '%'
-    let step = 'edge'
+  function numberLine (solution) {
+    const edges = withPlaces(solution.edges)
+    const isPair = edges.length > 1
+    const answer = solution.put(solution.letter)
+    const marks = marksFor(edges)
+    const works = at => edges.every(edge => isNear(at, edge.at) ? edge.sign.length > 1 : (at < edge.at) === (edge.sign[0] === '<'))
+    const edgeAt = at => edges.find(edge => isNear(at, edge.at))
+    // a mark between numbers reads as a decimal, but an edge the way they wrote it
+    const nameOf = mark => edgeAt(mark.at) ? edgeAt(mark.at).name : mark.name || pretty(String(Number(mark.at.toFixed(2))))
+    const place = i => (i + 0.5) / marks.length * 100
+    const placeOf = edge => place(marks.findIndex(mark => isNear(mark.at, edge.at)))
+    let [step, now] = ['edge', 0]
 
     const cell = $('<td class="line-cell"><div class="line-words" role="status"></div>' +
-      '<div class="line" role="group" aria-label="Number line"><i class="line-axis"></i><i class="line-shade"></i><i class="line-dot"></i></div>' +
+      '<div class="line" role="group" aria-label="Number line"><i class="line-axis"></i><i class="line-shade"></i></div>' +
       '<div class="kids-choices line-choices"></div></td>')
     const words = cell.find('.line-words')
     const line = cell.find('.line')
     const choices = cell.find('.line-choices')
     const say = text => words.text(text)
+    const dots = edges.map(() => $('<i class="line-dot"></i>').appendTo(line))
 
     marks.forEach((mark, i) => {
       $('<button type="button"><i></i><span></span></button>').toggleClass('between', !mark.name)
-        .css({ left: place(i), width: 100 / marks.length + '%' })
+        .css({ left: place(i) + '%', width: 100 / marks.length + '%' })
         .attr('aria-label', mark.name || 'between ' + mark.between.map(n => pretty(String(n))).join(' and '))
         .on('click', event => tap(mark, $(event.currentTarget)))
         .appendTo(line).find('span').text(mark.name || '')
@@ -131392,93 +131506,108 @@ body.kids.party[data-look="trucks"] {
     }
 
     function findEdge (mark, button) {
-      if (!isNear(mark.at, edge)) {
+      const edge = edges[now]
+      if (!isNear(mark.at, edge.at)) {
         animateTile(button, 'nope')
-        const { at, between } = marks[target]
+        const { at, between } = marks.find(mark => isNear(mark.at, edge.at))
         const where = mark.name ? 'That’s ' + mark.name + '. ' : 'Not that gap. '
         const decimal = pretty(String(Number(at.toFixed(2))))
-        if (between) say(where + (decimal === edgeName ? 'Look' : edgeName + ' is ' + decimal + ', so look') + ' between ' + between.map(n => pretty(String(n))).join(' and ') + '.')
-        else if (isNear(mark.at, -edge)) say(where + edgeName + ' is on the other side of 0.')
-        else say(where + 'Go ' + (edge > mark.at ? 'right' : 'left') + ' to find ' + edgeName + '.')
+        if (between) say(where + (decimal === edge.name ? 'Look' : edge.name + ' is ' + decimal + ', so look') + ' between ' + between.map(n => pretty(String(n))).join(' and ') + '.')
+        else if (isNear(mark.at, -edge.at)) say(where + edge.name + ' is on the other side of 0.')
+        else say(where + 'Go ' + (edge.at > mark.at ? 'right' : 'left') + ' to find ' + edge.name + '.')
         return
       }
       step = 'dot'
-      line.find('.line-dot').css('left', place(target)).addClass('shown')
-      say('That’s it! Now, does ' + edgeName + ' count? Is ' + edgeName + ' ' + pretty(sign) + ' ' + edgeName + ' true?')
-      const counts = sign.length > 1
+      dots[now].css('left', placeOf(edge) + '%').addClass('shown')
+      say('That’s it! Now, does ' + edge.name + ' count? Is ' + edge.name + ' ' + pretty(edge.shown) + ' ' + edge.name + ' true?')
+      const counts = edge.sign.length > 1
       for (const [text, yes] of [['Yes, fill the dot', true], ['No, leave it open', false]]) {
         $('<button type="button"><i class="line-dot shown"></i></button>').append(document.createTextNode(text)).appendTo(choices)
           .toggleClass('fills', yes).on('click', event => {
             if (yes !== counts) {
               animateTile($(event.currentTarget), 'nope')
               say(counts
-                ? 'Look at the little line under the ' + sign[0] + '. It means “or equal to”, and ' + edgeName + ' equals ' + edgeName + '!'
-                : edgeName + ' is the same as ' + edgeName + ', not ' + (sign === '<' ? 'less' : 'more') + '. So does it count?')
+                ? 'Look at the little line under the ' + edge.shown[0] + '. It means “or equal to”, and ' + edge.name + ' equals ' + edge.name + '!'
+                : edge.name + ' is the same as ' + edge.name + ', not ' + (edge.shown === '<' ? 'less' : 'more') + '. So does it count?')
               return
             }
-            step = 'side'
             choices.empty()
-            line.find('.line-dot').toggleClass('filled', counts)
-            say('Right! Now tap any number that works in ' + answer + '.')
+            dots[now].toggleClass('filled', counts)
+            now++
+            step = now < edges.length ? 'edge' : 'side'
+            say(step === 'edge'
+              ? 'Right! This one has another end too. Tap where ' + edges[now].name + ' goes.'
+              : 'Right! Now tap any number that works in ' + answer + '.')
           })
       }
     }
 
-    const check = mark => nameOf(mark) + ' ' + pretty(sign) + ' ' + edgeName
+    const check = mark => solution.put(nameOf(mark))
 
     function chooseSide (mark, button) {
-      if (isNear(mark.at, edge)) {
-        say('That’s the dot. Tap a number on one side of it!')
+      if (edgeAt(mark.at)) {
+        say(isPair ? 'That’s a dot. Tap a number that isn’t one of the dots!' : 'That’s the dot. Tap a number on one side of it!')
         return
       }
       if (!works(mark.at)) {
         animateTile(button, 'nope')
-        say('Is ' + check(mark) + '? No! Try the other side of the dot.')
+        say('Is ' + check(mark) + '? No! ' + (isPair ? 'It has to work with both signs.' : 'Try the other side of the dot.'))
         return
       }
       step = 'try'
       cell.data('finished', true) // so Print Steps can show it
-      const spot = (target + 0.5) / marks.length * 100
-      line.addClass(sign[0] === '<' ? 'to-left' : 'to-right')
-        .find('.line-shade').css(sign[0] === '<' ? { left: 0, right: 100 - spot + '%' } : { left: spot + '%', right: 0 }).addClass('shown')
-      say('Yes! Every number on the colored part works, and the arrow means it never ends. Tap any number to try it!')
+      const spots = edges.map(placeOf)
+      const toLeft = edges[0].sign[0] === '<'
+      line.addClass(isPair ? 'to-both' : toLeft ? 'to-left' : 'to-right').find('.line-shade').addClass('shown')
+        .css(isPair ? { left: spots[0] + '%', right: 100 - spots[1] + '%' } : toLeft ? { left: 0, right: 100 - spots[0] + '%' } : { left: spots[0] + '%', right: 0 })
+      say(isPair
+        ? 'Yes! Every number between the dots works, and nothing outside them does. Tap any number to try it!'
+        : 'Yes! Every number on the colored part works, and the arrow means it never ends. Tap any number to try it!')
     }
 
     function tryOut (mark, button) {
       const good = works(mark.at)
+      const edge = edgeAt(mark.at)
       line.children('button').removeClass('good bad').filter('.between').find('span').text('')
       button.addClass(good ? 'good' : 'bad').find('span').text(nameOf(mark))
-      if (isNear(mark.at, edge)) {
+      if (edge) {
         say(good
-          ? edgeName + ' works too, because ' + pretty(sign) + ' means “or equal to”. That’s why the dot is filled.'
-          : edgeName + ' doesn’t work: it isn’t ' + (sign === '<' ? 'less' : 'more') + ' than itself. That’s why the dot is open.')
+          ? edge.name + ' works too, because ' + pretty(edge.shown) + ' means “or equal to”. That’s why the dot is filled.'
+          : edge.name + ' doesn’t work: it isn’t ' + (edge.shown === '<' ? 'less' : 'more') + ' than itself. That’s why the dot is open.')
       } else {
         say(check(mark) + (good ? ' is true, so ' + nameOf(mark) + ' works!' : ' isn’t true, so ' + nameOf(mark) + ' doesn’t work.'))
       }
     }
 
-    say('Now show ' + answer + ' on the number line! Tap where ' + edgeName + ' goes.')
+    say('Now show ' + answer + ' on the number line! Tap where ' + edges[0].name + ' goes.')
     return cell
   }
 
   // The same number line for the printed steps: as the child finished it, or blank to draw on
-  function numberLinePicture ({ value, sign }, finished) {
-    const edge = Number(value.evaluate())
-    const marks = lineMarks(edge)
+  function numberLinePicture (solution, finished) {
+    const edges = withPlaces(solution.edges)
+    const marks = marksFor(edges)
     const wide = 860
     const place = i => (i + 0.5) / marks.length * wide
-    const spot = place(marks.findIndex(mark => isNear(mark.at, edge)))
-    const left = sign[0] === '<'
+    const spots = edges.map(edge => place(marks.findIndex(mark => isNear(mark.at, edge.at))))
+    const left = edges[0].sign[0] === '<'
     let picture = lineArrows(wide)
-    if (finished) {
-      picture += '<path class="shade" d="M' + spot + ' 23H' + (left ? 16 : wide - 16) + 'L' + (left ? 2 : wide - 2) + ' 30 ' + (left ? 16 : wide - 16) + ' 37H' + spot + 'Z"/>'
+    if (finished && edges.length > 1) {
+      picture += '<path class="shade" d="M' + spots[0] + ' 23H' + spots[1] + 'V37H' + spots[0] + 'Z"/>'
+    } else if (finished) {
+      picture += '<path class="shade" d="M' + spots[0] + ' 23H' + (left ? 16 : wide - 16) + 'L' + (left ? 2 : wide - 2) + ' 30 ' + (left ? 16 : wide - 16) + ' 37H' + spots[0] + 'Z"/>'
     }
     marks.forEach((mark, i) => {
-      const name = finished && isNear(mark.at, edge) ? pretty(value.toString()) : mark.name
+      const edge = finished && edges.find(edge => isNear(mark.at, edge.at))
+      const name = edge ? edge.name : mark.name
       picture += '<path class="axis" d="M' + place(i) + (mark.name ? ' 18V42' : ' 23V37') + '"/>'
       if (name) picture += '<text x="' + place(i) + '" y="72">' + name + '</text>'
     })
-    if (finished) picture += '<circle class="' + (sign.length > 1 ? 'filled' : '') + '" cx="' + spot + '" cy="30" r="12"/>'
+    if (finished) {
+      edges.forEach((edge, i) => {
+        picture += '<circle class="' + (edge.sign.length > 1 ? 'filled' : '') + '" cx="' + spots[i] + '" cy="30" r="12"/>'
+      })
+    }
     return lineSvg(wide, picture)
   }
 
@@ -132266,11 +132395,32 @@ body.kids.party[data-look="trucks"] {
         } else if (action.buttonText === 'Solve for Quadratic') {
           action.callback = () => solveSquares(eq, $('#' + action.id))
         } else if (action.buttonText === 'Edit expression') {
-          action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text =>
-            doing(REWROTE, () => eq.userEdit(text)))
+          action.callback = () => openDialog('Change the equation', eq.toString().replace('==', '='), text => {
+            const problem = whyNotBetween(text, probWorkArea.problem.currentProblemsState.length)
+            if (problem) setTimeout(() => openDialog(problem)) // once this one has closed
+            else doing(REWROTE, () => eq.userEdit(text))
+          })
         }
       }
     }
+  }
+
+  // What's wrong with a typed 1 < x < 5, or null if it's fine or isn't one of those
+  function whyNotBetween (text, howMany) {
+    let node
+    try {
+      node = math.parse(text.replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/([^=<>!])=([^=])/g, '$1==$2'))
+    } catch (e) { // the bundle says so
+      return null
+    }
+    if (!node.isRelationalNode) return null
+    const parts = guis.splitComparison(node)
+    const signs = parts.filter((part, i) => i % 2 === 1)
+    if (signs.length > 2) return 'That’s too many signs! Use up to two, like 1 < x + 2 < 5.'
+    if (!signs.every(sign => sign in TURNED) || signs[0][0] !== signs[1][0]) return 'Both signs need to point the same way, like 1 < x + 2 < 5.'
+    if ([parts[0], parts[4]].some(part => part.filter(n => n.isSymbolNode).length > 0)) return 'Keep the letter in the middle, like 1 < x + 2 < 5.'
+    if (howMany > 1) return 'Something like 1 < x + 2 < 5 has to be a problem all on its own.'
+    return null
   }
 
   // ---------- pick an equation, then swap it into another ----------
@@ -132365,7 +132515,7 @@ body.kids.party[data-look="trucks"] {
     if (!ended) sayInView(what)
   }
 
-  const spacedText = text => pretty(text).replace(/==?|[<>≤≥]/, sign => ' ' + sign[0] + ' ')
+  const spacedText = text => pretty(text).replace(/==?|[<>≤≥]/g, sign => ' ' + sign[0] + ' ')
 
   // ---------- drag one tile onto another ----------
 
@@ -132410,7 +132560,7 @@ body.kids.party[data-look="trucks"] {
     const piece = pieceOf(dragged, terms[from.i])
     $('#problem-buttons-' + from.eqIdx + ' .drag-only').each(function () {
       const stepName = DRAG_ONLY[this.title]
-      if (party) $(this).toggleClass('would-help', trySimplifyTerm(terms[from.i], stepName, piece) !== null && !(stepName === 'crunchDivide' && isWaiting(terms[from.i], terms)))
+      if (party) $(this).toggleClass('would-help', trySimplifyIn(eq, terms[from.i], stepName, piece) !== null && !(stepName === 'crunchDivide' && isWaiting(terms[from.i], terms)))
       $(this).droppable({
         hoverClass: 'button-hover',
         tolerance: 'pointer',
@@ -132422,7 +132572,7 @@ body.kids.party[data-look="trucks"] {
 
   function dropOnButton (eq, from, terms, stepName, button, piece) {
     const before = terms[from.i]
-    const pieces = trySimplifyTerm(before, stepName, piece)
+    const pieces = trySimplifyIn(eq, before, stepName, piece)
     if (!pieces) {
       eq.redraw() // puts the dragged tile back
       probWorkArea.resetDraggables()
@@ -132772,20 +132922,23 @@ body.kids.party[data-look="trucks"] {
   function askWhichWay (eq, op, thing, onRight) {
     const doing = op === '*' ? 'dividing' : 'multiplying'
     const now = comparatorOf(eq)
-    const dialog = openDialog('You’re ' + doing + ' both sides by ' + thing + '. Which way should the sign point after that?')
+    const signs = guis.splitComparison(eq.mathJsExpr).filter(part => part in TURNED)
+    const isPair = signs.length > 1
+    const dialog = openDialog('You’re ' + doing + ' ' + everySide(eq) + ' by ' + thing + '. Which way should the sign' + (isPair ? 's' : '') + ' point after that?')
     const choices = $('<div class="kids-choices kids-signs" role="group" aria-label="Sign"></div>')
     for (const sign of [now, TURNED[now]].sort()) {
       const name = (sign[0] === '<' ? 'less than' : 'more than') + (sign[1] ? ' or equal to' : '')
-      $('<button type="button"></button>').attr('aria-label', name).text(pretty(sign)).appendTo(choices).on('click', event => {
-        if (sign !== now) {
-          dialog[0].close()
-          onRight()
-          return
-        }
-        animateTile($(event.target), 'nope')
-        dialog.find('p').text('Try it with numbers! 1 < 2 is true. ' +
-          'Times −1, that’s −1 and −2, and −1 is more than −2. So what does a negative do to the sign?')
-      })
+      $('<button type="button"></button>').attr('aria-label', name).appendTo(choices)
+        .text(isPair ? '▢ ' + signs.map(old => pretty(sign === now ? old : TURNED[old])).join(' ▢ ') + ' ▢' : pretty(sign)).on('click', event => {
+          if (sign !== now) {
+            dialog[0].close()
+            onRight()
+            return
+          }
+          animateTile($(event.target), 'nope')
+          dialog.find('p').text('Try it with numbers! 1 < 2 is true. ' +
+          'Times −1, that’s −1 and −2, and −1 is more than −2. So what does a negative do to the sign' + (isPair ? 's' : '') + '?')
+        })
     }
     dialog.find('p').attr('role', 'status').after(choices)
     dialog.find('.ok').text('Never mind')
@@ -132839,6 +132992,14 @@ body.kids.party[data-look="trucks"] {
 
     wrap(expression.Expression.prototype, 'handleDragDrop', original => function (op, arg) {
       const thing = pretty(arg.toString())
+      if (isBetween(this) && arg.variables.length > 0) {
+        this.redraw() // puts the dragged tile back
+        say('Keep the letter in the middle! ' + (hidesMinusOne(this)
+          ? 'To get rid of its minus, drop it on Tidy Terms.'
+          : 'Move the numbers around it instead.'))
+        return
+      }
+      const sides = everySide(this)
       if ('*/'.includes(op) && isInequality(this)) {
         if (arg.variables.length > 0) {
           this.redraw() // puts the dragged tile back
@@ -132848,21 +133009,21 @@ body.kids.party[data-look="trucks"] {
         if (arg.mathJsExpr.evaluate() < 0) {
           this.redraw()
           askWhichWay(this, op, thing, () => {
-            const turned = (op === '*' ? 'Divided' : 'Multiplied') + ' both sides by ' + thing + ', so the sign turned around'
+            const turned = (op === '*' ? 'Divided' : 'Multiplied') + ' ' + sides + ' by ' + thing + ', so the sign' + (isBetween(this) ? 's' : '') + ' turned around'
             doing(turned, () => original.apply(this, arguments))
             probWorkArea.resetDraggables()
             const eqIdx = probWorkArea.problem.currentProblemsState.indexOf(this)
-            animateTile($('#problem-expression-' + eqIdx + ' .side-0').next(), 'pop')
+            animateTile($('#problem-expression-' + eqIdx + ' :is(.side-0, .side-2)').next(':not([class^="side-"])'), 'pop')
             if (!ended) say(turned + '!')
           })
           return
         }
       }
       const what = {
-        '+': 'Took away ' + thing + ' from both sides',
-        '-': 'Added ' + thing + ' to both sides',
-        '*': 'Divided both sides by ' + thing,
-        '/': 'Multiplied both sides by ' + thing
+        '+': 'Took away ' + thing + ' from ' + sides,
+        '-': 'Added ' + thing + ' to ' + sides,
+        '*': 'Divided ' + sides + ' by ' + thing,
+        '/': 'Multiplied ' + sides + ' by ' + thing
       }[op]
       doing(what, () => original.apply(this, arguments))
       if (!ended) say(('+-'.includes(op) ? theme.crossed : '') + what)
@@ -133301,7 +133462,7 @@ body.kids.party[data-look="trucks"] {
       end.append('<h2>Solved!</h2>')
       problem.currentProblemsState.forEach((eq, i) => {
         end.append($('<div></div>').append(mathOf(eq.toString())))
-        if (!isInequality(eq)) return
+        if (!isInequality(eq) || narrowness(readAnswer(eq))) return
         const finished = $('#problem-expression-' + i).parent().children('.line-cell').data('finished')
         if (!finished) end.append($('<p></p>').text('Show it on this number line:'))
         end.append(numberLinePicture(readAnswer(eq), finished))
@@ -133486,8 +133647,13 @@ body.kids.party[data-look="trucks"] {
       if (source.val() === 'My Own') {
         const filled = $('.manual-entry-texts').filter((i, box) => box.value.trim())
         type.val(filled.length > 1 ? 'System of Equations' : 'Equation')
-        if (filled.length > 0) return
+        const wrong = filled.get().map(box => whyNotBetween(box.value, filled.length)).find(Boolean)
+        if (filled.length > 0 && !wrong) return
         event.stopImmediatePropagation() // nothing typed yet: a blank board is no use
+        if (wrong) {
+          openDialog(wrong)
+          return
+        }
         $('.manual-entry-texts').first().trigger('focus')
         return
       }
