@@ -129596,6 +129596,8 @@ body.kids.party[data-look="trucks"] {
 .kids button.story-part, .kids.party button.story-part { background: #e2f1ff; box-shadow: inset 0 0 0 2px #2466b8; }
 .kids button.story-part:active { transform: none; }
 .kids .story-part.asked, #kids-story mark { background: #ffd95a; box-shadow: inset 0 0 0 2px #c98a00; }
+.story-keep { white-space: nowrap; }
+.story-keep > * { max-width: calc(100% - 8px); white-space: normal; }
 #kids-story mark { padding: 7px 10px; border-radius: 12px; font-weight: 600; color: #17264d; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 #kids-story-work { scroll-margin: 12px; display: flex; flex-direction: column; gap: 14px; max-width: 820px; margin: 0 auto 14px; }
 .story-note { align-self: center; box-sizing: border-box; max-width: 100%; margin: 0; padding: 8px 18px; border: 2px solid var(--accent-edge); border-radius: 14px; background: #fff0b8; color: #17264d; font-size: 20px; font-weight: 600; line-height: 1.3; text-align: center; text-wrap: balance; }
@@ -130200,20 +130202,22 @@ body.kids.party[data-look="trucks"] {
   /*
    * Stories to turn into an equation, all k * x + b = c or k * x - b = c. {a}, {b} and {c}
    * are the parts that become tiles, and {?} is the question. Each is told two ways, with
-   * the parts in a different order. `each` says what k * x is,
+   * the parts in a different order. A question makes no sense before what it's about, so a
+   * story that opens with it uses {!}, the same thing said as a goal. `each` says what k * x is,
    * `means` what x is, and `answer` what a number for x tells us. `wrong` has two ways to
    * read that number that don't fit. The ranges keep every total small enough to draw.
    */
   const STORIES = {
     marbles: {
       tellings: [
-        '{?} Maya has {c}. She has {b}, and the rest are in {a} with the same number in each.',
+        'Help Maya figure out {!} She has {c} in all. There are {b}, and the rest are in {a} with the same number in each.',
         'Maya finds {b} under her bed. The rest are in {a}, with the same number in each. {?} She has {c} in all.'
       ],
       a: k => k + ' bags',
       b: b => b + ' loose marbles',
       c: c => c + ' marbles',
       ask: 'How many marbles are in each bag?',
+      goal: 'how many marbles are in each bag',
       each: 'with x marbles in each',
       means: 'the marbles in each bag',
       answer: x => 'There are ' + x + ' marbles in each bag.',
@@ -130225,12 +130229,13 @@ body.kids.party[data-look="trucks"] {
     tacos: {
       tellings: [
         'A food truck makes {c}. It packs {a} with the same number in each. {?} There are {b} that don’t fit.',
-        '{?} A food truck has {b}, and {a} with the same number in each. That makes {c}.'
+        'You need to figure out {!} A food truck has {a} with the same number of tacos in each, and {b}. That makes {c}.'
       ],
       a: k => k + ' boxes',
       b: b => b + ' extra tacos',
       c: c => c + ' tacos',
       ask: 'How many tacos are in each box?',
+      goal: 'how many tacos are in each box',
       each: 'with x tacos in each',
       means: 'the tacos in each box',
       answer: x => 'There are ' + x + ' tacos in each box.',
@@ -130242,12 +130247,13 @@ body.kids.party[data-look="trucks"] {
     eggs: {
       tellings: [
         'Explorers spot {b}. The rest are in {a}, with the same number in each. {?} The explorers count {c}.',
-        '{?} Explorers count {c}. They see {b}. The rest are in {a}, with the same number in each.'
+        'The explorers need to know {!} They count {c}. They see {b}, and the rest are in {a} with the same number in each.'
       ],
       a: k => k + ' nests',
       b: b => b + ' eggs on the ground',
       c: c => c + ' eggs in all',
       ask: 'How many eggs are in each nest?',
+      goal: 'how many eggs are in each dinosaur nest',
       each: 'with x eggs in each',
       means: 'the eggs in each nest',
       answer: x => 'There are ' + x + ' eggs in each nest.',
@@ -130259,12 +130265,13 @@ body.kids.party[data-look="trucks"] {
     tickets: {
       tellings: [
         'Leo spends {c} at the movies. He buys {b} and {a}. The tickets all cost the same. {?}',
-        '{?} Leo buys {a} that all cost the same. He also gets {b}, and spends {c}.'
+        'Leo wants to know {!} He buys {a} that all cost the same. He also gets {b}, and spends {c}.'
       ],
       a: k => k + ' tickets',
       b: b => 'a $' + b + ' snack',
       c: c => '$' + c + ' in all',
       ask: 'How much is each ticket?',
+      goal: 'how much each movie ticket costs',
       each: 'at x dollars each',
       means: 'the price of one ticket',
       answer: x => 'Each ticket costs $' + x + '.',
@@ -130276,12 +130283,13 @@ body.kids.party[data-look="trucks"] {
     tires: {
       tellings: [
         'A monster truck show has {b}. Then {a} drive up, each with the same number of spare tires. {?} Now there are {c}.',
-        'A monster truck show needs {c}. It has {b}, and {a} each bring the same number. {?}'
+        'You need to figure out {!} A monster truck show needs {c}. It has {b}, and {a} each bring the same number.'
       ],
       a: k => k + ' trucks',
       b: b => b + ' tires in the garage',
       c: c => c + ' tires',
       ask: 'How many tires does each truck bring?',
+      goal: 'how many spare tires there are on each truck',
       each: 'with x tires in each',
       means: 'the tires each truck brings',
       answer: x => 'Each truck brings ' + x + ' tires.',
@@ -130293,12 +130301,13 @@ body.kids.party[data-look="trucks"] {
     aliens: {
       tellings: [
         'First, {b} to the space party. Then {a} landed, with the same number of aliens in each. {?} Now there are {c}.',
-        '{?} There are {c} at the space party. {a} landed with the same number in each, and {b}.'
+        'Your mission is to find out {!} There are {c} at the space party. {a} landed with the same number in each, and {b}.'
       ],
       a: k => k + ' spaceships',
       b: b => b + ' aliens walked in',
       c: c => c + ' aliens',
       ask: 'How many aliens were in each spaceship?',
+      goal: 'how many aliens were in each spaceship',
       each: 'with x aliens in each',
       means: 'the aliens in each spaceship',
       answer: x => 'There were ' + x + ' aliens in each spaceship.',
@@ -130309,13 +130318,14 @@ body.kids.party[data-look="trucks"] {
     },
     cookies: {
       tellings: [
-        'Zoe’s friends {b}, and {c}. {?} Zoe opened {a}, with the same number in each.',
-        '{?} Zoe opened {a}, with the same number in each. Now {c}, because her friends {b}.'
+        'Zoe’s friends {b} at her party, and {c}. She had opened {a}, with the same number in each. {?}',
+        'Help Zoe figure out {!} She opened {a}, with the same number in each. Her friends {b}, and now {c}.'
       ],
       a: k => k + ' boxes',
       b: b => 'ate ' + b + ' cookies',
       c: c => c + ' cookies are left',
       ask: 'How many cookies were in each box?',
+      goal: 'how many cookies were in each box',
       each: 'with x cookies in each',
       means: 'the cookies in each box',
       answer: x => 'There were ' + x + ' cookies in each box.',
@@ -130327,13 +130337,14 @@ body.kids.party[data-look="trucks"] {
     },
     treats: {
       tellings: [
-        'The puppies at a pet rescue {b}! {?} The treats came in {a}, with the same number in each. Now {c}.',
+        'The pet rescue needs to know {!} The puppies {b}, and now {c}. The treats came in {a}, with the same number in each.',
         'Only {c} at the pet rescue! It got {a}, with the same number in each, but the puppies {b}. {?}'
       ],
       a: k => k + ' jars',
       b: b => 'gobbled up ' + b + ' treats',
       c: c => c + ' treats are left',
       ask: 'How many treats were in each jar?',
+      goal: 'how many treats were in each jar',
       each: 'with x treats in each',
       means: 'the treats in each jar',
       answer: x => 'There were ' + x + ' treats in each jar.',
@@ -130345,13 +130356,14 @@ body.kids.party[data-look="trucks"] {
     },
     more: { // it says "more", but Ana has fewer
       tellings: [
-        '{?} Sam has {c}. That’s {b} than {a}.',
+        'You need to figure out {!} Sam has {c}. That’s {b} than {a}.',
         'Sam has {b} shells than {a}. {?} Sam has {c}.'
       ],
       a: () => 'Ana has',
       b: b => b + ' more',
       c: c => c + ' shells',
       ask: 'How many shells does Ana have?',
+      goal: 'how many shells Ana has',
       each: 'x shells',
       means: 'the shells Ana has',
       answer: x => 'Ana has ' + x + ' shells.',
@@ -130363,12 +130375,13 @@ body.kids.party[data-look="trucks"] {
     fewer: {
       tellings: [
         'Kim caught {b} fish than {a}. Kim caught {c}. {?}',
-        '{?} Kim caught {c}, which is {b} than {a}.'
+        'Help Kim figure out {!} Kim caught {c}, which is {b} than {a}.'
       ],
       a: () => 'Rosa caught',
       b: b => b + ' fewer',
       c: c => c + ' fish',
       ask: 'How many fish did Rosa catch?',
+      goal: 'how many fish Rosa caught',
       each: 'x fish',
       means: 'the fish Rosa caught',
       answer: x => 'Rosa caught ' + x + ' fish.',
@@ -133171,7 +133184,7 @@ body.kids.party[data-look="trucks"] {
   const storyColors = ['#ffd95a', '#d6246e', '#2fa4a0', '#6b3fc4', '#ef7d22']
 
   let lastAsked // where the question was last time: 0 the start, 1 the middle, 2 the end
-  const whereAsked = telling => telling.startsWith('{?}') ? 0 : telling.endsWith('{?}') ? 2 : 1
+  const whereAsked = telling => telling.includes('{!}') ? 0 : telling.endsWith('{?}') ? 2 : 1
 
   // One way to tell it, with the question somewhere new if there is one
   function pickTelling (tellings) {
@@ -133185,9 +133198,10 @@ body.kids.party[data-look="trucks"] {
   // The story in order: { key, text }, with no key for the words between the parts
   function storyParts () {
     let soFar = ''
-    return story.telling.split(/(\{[abc?]\})/).filter(Boolean).map(part => {
-      const key = /^\{/.test(part) ? part[1] : undefined
-      const words = key ? story.words[key] : part
+    return story.telling.split(/(\{[abc?!]\})/).filter(Boolean).map(part => {
+      const isGoal = part === '{!}'
+      const key = isGoal ? '?' : /^\{/.test(part) ? part[1] : undefined
+      const words = isGoal ? story.goal + '.' : key ? story.words[key] : part
       const text = /(^|[.?!] )$/.test(soFar) ? capital(words) : words
       soFar += text
       return { key, text }
@@ -133240,21 +133254,26 @@ body.kids.party[data-look="trucks"] {
     $('body').toggleClass('story-building', isBuilding())
     const used = [].concat(sides.tray, sides.left, sides.right)
 
+    const hasGoal = story.telling.includes('{!}')
     const text = $('<p></p>')
     for (const { key, text: said } of storyParts()) {
       if (!key) {
-        text.append(document.createTextNode(said))
+        // a comma or full stop stays with the part before it
+        const mark = /^[.,!]/.test(said) ? said[0] : ''
+        if (mark) text.children().last().wrap('<span class="story-keep"></span>').after(mark)
+        text.append(document.createTextNode(said.slice(mark.length)))
         continue
       }
       const isDone = key === '?' ? step !== 'mystery' : used.includes(key)
       const canTap = step === 'mystery' || (step === 'build' && !isDone)
-      if (key === '?' && step === 'fits') text.append($('<mark></mark>').text(story.answer(story.x)))
+      if (key === '?' && step === 'fits' && !hasGoal) text.append($('<mark></mark>').text(story.answer(story.x)))
       else if (!canTap) text.append($('<span class="story-part"></span>').toggleClass('asked', key === '?').text(said))
       else {
         $('<button type="button" class="story-part"></button>').attr('data-story', key).text(said)
           .on('click', () => step === 'mystery' ? tapMystery(key) : tapPart(key)).appendTo(text)
       }
     }
+    if (hasGoal && step === 'fits') text.append(' ', $('<mark></mark>').text(story.answer(story.x)))
     $('#kids-story').empty().append(text)
 
     const work = $('#kids-story-work').empty()
@@ -133308,7 +133327,7 @@ body.kids.party[data-look="trucks"] {
       story.step = 'build'
       storySay('Yes! Call that mystery x. Now tap the other parts of the story to turn them into tiles.')
     } else if (key === 'a' && story.nums.a === 1) {
-      storySay('You’re close! Which part of the story asks the question?')
+      storySay('You’re close! Which part of the story says what to find?')
     } else {
       storySay('The story tells us that part: “' + story.words[key] + '”. What don’t we know?')
     }
@@ -133466,8 +133485,11 @@ body.kids.party[data-look="trucks"] {
   function storyHint () {
     const { step, sides, words, nums } = story
     const left = ['a', 'b', 'c'].filter(key => !Object.values(sides).flat().includes(key))
-    if (step === 'mystery') storySay('Look for the question mark. That’s the part we don’t know.')
-    else if (step === 'balanced') storySay('You built it! Tap Solve It.')
+    if (step === 'mystery') {
+      storySay(story.telling.includes('{!}')
+        ? 'Read how the story starts. What does it want to know?'
+        : 'Look for the question mark. That’s the part we don’t know.')
+    } else if (step === 'balanced') storySay('You built it! Tap Solve It.')
     else if (left.length > 0) storySay('You haven’t used “' + words[left[0]] + '” yet. Tap it in the story!')
     else if (sides.tray.length > 0) storySay('Drag the tile that’s waiting to one side of the =.')
     else {
