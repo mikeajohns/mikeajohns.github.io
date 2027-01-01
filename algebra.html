@@ -131187,9 +131187,9 @@ body.kids.party[data-look="trucks"] {
   const WHAT_WE_COUNT = [
     'For grown-ups: this site counts how it gets used, so we can see which problems are too hard.',
     'We count visits, how many devices use it, which problems get solved or given up on, and roughly how long they take, like “2 to 5 min”.',
-    'We never collect names, the problems your child types in, or anything that could follow a child from one visit to the next. There are no ads and no cookies.',
+    'We never collect names, the problems your child types in, or anything that could follow a child from one visit to the next. There are no ads.',
     'The counts go to GoatCounter, a small counting service. As with any website, it can see the internet address a visit comes from. It uses that to work out the country and to avoid counting a visit twice, and doesn’t save it.',
-    'Stats, themes, settings and the last day a device was counted are saved on that device only.'
+    'Stats, themes, settings and the last day a device was counted are saved in its browser. That works a lot like cookies, but what’s saved isn’t sent anywhere.'
   ]
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
@@ -133402,7 +133402,7 @@ body.kids.party[data-look="trucks"] {
   function showNotice () {
     if (remember('ALGEBRA_NOTICE_OK') === 'on') return
     const notice = $('<section id="kids-notice" aria-label="Cookies and privacy"><p></p><div></div></section>')
-    notice.find('p').text('No cookies here! This site saves your stats and settings on this device, and counts how it gets used.')
+    notice.find('p').text('This site saves your stats and settings on this device, a bit like cookies do. It also counts how it gets used, but never who you are.')
     notice.find('div').append(
       $('<button type="button" class="ok">OK</button>').on('click', () => {
         remember('ALGEBRA_NOTICE_OK', 'on')
