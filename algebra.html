@@ -132165,7 +132165,7 @@ body.kids.party[data-look="trucks"] {
               animateTile($(event.currentTarget), 'nope')
               say(counts
                 ? 'Look at the little line under the ' + edge.shown[0] + '. It means “or equal to”, and ' + edge.name + ' equals ' + edge.name + '!'
-                : edge.name + ' is the same as ' + edge.name + ', not ' + (edge.shown === '<' ? 'less' : 'more') + '. So does it count?')
+                : edge.name + ' is the same as ' + edge.name + ', not ' + moreOrLess(edge) + '. So does it count?')
               return
             }
             choices.empty()
@@ -132180,6 +132180,8 @@ body.kids.party[data-look="trucks"] {
     }
 
     const check = mark => solution.put(nameOf(mark))
+    // what the letter has to be: in 4 < x, x is more than 4
+    const moreOrLess = edge => edge.sign[0] === '<' ? 'less' : 'more'
 
     function chooseSide (mark, button) {
       if (edgeAt(mark.at)) {
@@ -132210,7 +132212,7 @@ body.kids.party[data-look="trucks"] {
       if (edge) {
         say(good
           ? edge.name + ' works too, because ' + pretty(edge.shown) + ' means “or equal to”. That’s why the dot is filled.'
-          : edge.name + ' doesn’t work: it isn’t ' + (edge.shown === '<' ? 'less' : 'more') + ' than itself. That’s why the dot is open.')
+          : edge.name + ' doesn’t work: ' + solution.letter + ' has to be ' + moreOrLess(edge) + ' than ' + edge.name + ', not the same. That’s why the dot is open.')
       } else {
         say(check(mark) + (good ? ' is true, so ' + nameOf(mark) + ' works!' : ' isn’t true, so ' + nameOf(mark) + ' doesn’t work.'))
       }
