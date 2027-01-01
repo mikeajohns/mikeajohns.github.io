@@ -2592,9 +2592,51 @@ module.exports = {
 },{}],9:[function(require,module,exports){
 const { debugLog } = require('./DebugStuff')
 
+const IDLE_AFTER = 2 * 60 * 1000
+
+/*
+ * Counts only the time someone is working. It stops while the page is hidden, and when nothing
+ * has been touched for a while, then carries on at the next touch.
+ */
+class ActiveClock {
+  constructor (now = Date.now) {
+    this.now = now
+    this.restart()
+  }
+
+  restart () {
+    this.counted = 0
+    this.lastActive = this.now()
+    this.paused = false
+  }
+
+  time () {
+    if (this.paused) return this.counted
+    // a computer's clock can be set back, which mustn't take time away
+    return this.counted + Math.min(Math.max(0, this.now() - this.lastActive), IDLE_AFTER)
+  }
+
+  active () {
+    this.counted = this.time()
+    this.lastActive = this.now()
+    this.paused = false
+  }
+
+  pause () {
+    this.counted = this.time()
+    this.paused = true
+  }
+
+  // For work done before the clock was restarted
+  add (time) {
+    this.counted += time
+  }
+}
+
 class StatisticsLog {
-  constructor (key) {
+  constructor (key, clock = new ActiveClock()) {
     this.key = key
+    this.clock = clock
 
     if (typeof window !== 'undefined') { // if in node.js, we'll start blank
       this.deserializeResults(localStorage.getItem(this.key))
@@ -2630,6 +2672,7 @@ class StatisticsLog {
     this.completeLatest(false)
 
     this.results.push(result)
+    this.clock.restart()
 
     this.pushToStorage()
   }
@@ -2696,7 +2739,7 @@ class StatisticsLog {
       if (!theResult.finished) {
         theResult.success = success
         theResult.finished = true
-        theResult.completionTime = Date.now() - theResult.startTime
+        theResult.completionTime = this.clock.time()
       }
     }
     this.pushToStorage()
@@ -2756,7 +2799,7 @@ function createFromClasslessObject (obj) {
   return pl
 }
 
-module.exports = { StatisticsLog, ProblemLog }
+module.exports = { StatisticsLog, ProblemLog, ActiveClock, IDLE_AFTER }
 
 },{"./DebugStuff":1}],10:[function(require,module,exports){
 class TermAndOp {
@@ -134001,6 +134044,7 @@ body.kids.party[data-look="trucks"] {
   function startStory (id, level) {
     endStory()
     story = newStory(id, level)
+    story.startedAt = probWorkArea.statisticsLog.clock.time()
     celebrated = ended = false
     hideBubble()
     $('.hat-party, #kids-prize').remove()
@@ -134373,7 +134417,11 @@ body.kids.party[data-look="trucks"] {
     story.step = 'solve'
     story.problem = new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', libraryName('Stories', story.level), equations)
     drawStory()
+    // building the equation is part of the work, so it counts in the time too
+    const clock = probWorkArea.statisticsLog.clock
+    const building = clock.time() - story.startedAt
     probWorkArea.setupForNewProblem(story.problem)
+    clock.add(building)
     sayInView(equations.length > 1 ? 'Now solve them, one move at a time!' : 'Now solve it, one move at a time!')
   }
 
@@ -135449,6 +135497,17 @@ body.kids.party[data-look="trucks"] {
     probWorkArea.updateNewProblemForm()
   }
 
+  // Stats times stop while nobody is working
+  function watchForIdle () {
+    const clock = probWorkArea.statisticsLog.clock
+    // capture phase, so a drag or a button that keeps its events to itself still counts
+    for (const event of ['pointerdown', 'pointermove', 'touchmove', 'keydown', 'wheel', 'scroll']) {
+      document.addEventListener(event, () => { if (!document.hidden) clock.active() }, { capture: true, passive: true })
+    }
+    document.addEventListener('visibilitychange', () => document.hidden ? clock.pause() : clock.active())
+    if (document.hidden) clock.pause() // opened in a tab nobody has looked at yet
+  }
+
   // Registered after the bundle's own ready handler, so probWorkArea exists by now
   $(function () {
     $('body').addClass('kids')
@@ -135459,6 +135518,7 @@ body.kids.party[data-look="trucks"] {
     // shouldn't count in Stats.
     probWorkArea.statisticsLog.results.pop()
     startFromLibrary(FIRST_KIND, 'Easy')
+    watchForIdle()
     keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
     if (keepHints) setParty(true)
   })
