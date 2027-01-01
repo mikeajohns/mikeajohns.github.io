@@ -130450,20 +130450,20 @@ body.kids.party[data-look="trucks"] {
     chest: {
       level: 'Easy',
       tellings: [
-        '{a} the coins in a chest equally. Each pirate already had {b}. Now each one has {c}. {?}',
-        'The captain wants to know {!} {a} them equally. Each pirate already had {b}, and now each one has {c}.'
+        'Pirates split the coins in a chest into {a}, one for each pirate. Every pirate already had {b}, and now each one has {c}. {?}',
+        'The captain wants to know {!} They were split into {a}, one for each pirate. Every pirate already had {b}, and now each one has {c}.'
       ],
       ranges: { k: [2, 5], q: [3, 7], b: [2, 6] },
       work: n => ({ x: n.k * n.q, c: n.q + n.b }),
       parts: n => ({
-        a: [n.k + ' pirates share', 'x / ' + n.k, n.k + ' pirates share x coins'],
+        a: [n.k + ' equal shares', 'x / ' + n.k, 'one of ' + n.k + ' equal shares'],
         b: [n.b + ' coins', n.b],
         c: [n.c + ' coins', n.c]
       }),
       equations: ['cab'],
       ask: 'How many coins were in the chest?',
       goal: 'how many coins were in the chest',
-      means: 'the coins in the chest',
+      means: 'all the coins in the chest',
       answer: n => 'There were ' + n.x + ' coins in the chest.',
       wrong: n => ['Each pirate has ' + n.x + ' coins.', 'There are ' + n.x + ' pirates.'],
       holders: { x: 'chest' },
@@ -130472,22 +130472,22 @@ body.kids.party[data-look="trucks"] {
     grandma: {
       level: 'Easy',
       tellings: [
-        'Grandma bakes cookies, and {a} them equally. Each kid eats {b} and has {c} left. {?}',
-        'Help Grandma remember {!} {a} them equally. Each kid eats {b} and has {c} left.'
+        'Grandma bakes cookies and splits them into {a}, one for each kid. Every kid eats {b} from their share and has {c} left in it. {?}',
+        'Help Grandma remember {!} She split them into {a}, one for each kid. Every kid ate {b} from their share and has {c} left in it.'
       ],
       ranges: { k: [2, 5], q: [4, 8], b: [2, 3] },
       work: n => ({ x: n.k * n.q, c: n.q - n.b }),
       parts: n => ({
-        a: [n.k + ' kids share', 'x / ' + n.k, n.k + ' kids share x cookies'],
+        a: [n.k + ' equal shares', 'x / ' + n.k, 'one of ' + n.k + ' equal shares'],
         b: [n.b + ' cookies', -n.b],
         c: [n.c + ' cookies', n.c]
       }),
       equations: ['cab'],
       ask: 'How many cookies did she bake?',
       goal: 'how many cookies she baked',
-      means: 'the cookies she baked',
+      means: 'all the cookies she baked',
       answer: n => 'Grandma baked ' + n.x + ' cookies.',
-      wrong: n => ['Each kid got ' + n.x + ' cookies.', 'Grandma has ' + n.x + ' cookies left.'],
+      wrong: n => ['Each kid got ' + n.x + ' cookies.', 'Each kid ate ' + n.x + ' cookies.'],
       holders: { x: 'box' },
       item: 'cookie'
     },
@@ -130750,8 +130750,8 @@ body.kids.party[data-look="trucks"] {
     charging: {
       level: 'Medium',
       tellings: [
-        'A lab shares its batteries equally between {a}. Each robot has {e}. It uses up {b} and has {c} left. {?}',
-        'You need to figure out {!} The lab shares them equally between {a} with {e} each. Every robot uses up {b} and has {c} left.'
+        'A lab shares its batteries equally between {a}. Each robot has {e}. Every robot uses up {b} of its own and has {c} left. {?}',
+        'You need to figure out {!} The lab shares them equally between {a} with {e} each. Every robot uses up {b} of its own and has {c} left.'
       ],
       ranges: { k: [2, 5], q: [5, 9], b: [2, 4], e: [3, 12] },
       work: n => ({ x: n.k * n.q, c: n.q - n.b }),
@@ -134315,7 +134315,7 @@ body.kids.party[data-look="trucks"] {
       return
     }
     const quote = key => level === 'Easy'
-      ? '“' + (parts[key].tile === 'x' ? parts[key].said : parts[key].words) + '”'
+      ? '“' + (/^x/.test(parts[key].tile) ? parts[key].said : parts[key].words) + '”'
       : '“' + parts[key].words + '” (' + onTile(tiles[key]) + ')'
     const tell = keys => keys.map(quote).join(' and ')
     if (story.sign) {
