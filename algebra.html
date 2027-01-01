@@ -129185,6 +129185,27 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids-info ul { margin: 0; padding-left: 22px; }
 .kids-info li { margin-bottom: 10px; }
 
+/* ---- stats ---- */
+.kids .kids-stats { width: min(620px, 94vw); max-width: none; max-height: 92vh; overflow-y: auto; padding: 20px; }
+.stats-table { overflow-x: auto; margin-bottom: 12px; }
+.stats-table table { width: 100%; border-collapse: collapse; }
+.stats-table :is(th, td) { padding: 7px 6px; border: 0; text-align: center; white-space: nowrap; }
+.stats-table th[scope="row"] { text-align: left; white-space: normal; line-height: 1.2; }
+.stats-table tbody tr:nth-child(odd) { background: var(--slot); }
+.stats-table :is(thead, tfoot) { border: solid var(--line); border-width: 0 0 2px; }
+.stats-table tfoot { border-width: 2px 0 0; }
+.stats-table td b { font-size: 21px; }
+.stats-table small { font-size: 14px; }
+.stats-table .none { opacity: .55; }
+.kids-stats .stats-note { font-size: 16px; }
+.kids-stats > div:last-child { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 20px; background: var(--board); }
+@media (max-width: 480px) {
+  .kids .kids-stats { padding: 14px 10px; }
+  .stats-table :is(th, td) { padding: 5px 2px; font-size: 14px; }
+  .stats-table td b { font-size: 19px; }
+  .stats-table small { display: block; font-size: 12px; line-height: 1; }
+}
+
 /* ---- reactions ---- */
 .kids .pop { animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }
 .kids .nope { animation: nope .45s; }
@@ -134963,7 +134984,11 @@ body.kids.party[data-look="trucks"] {
       remember('ALGEBRA_BUTTON_LABELS', on ? 'on' : 'off')
     })
     setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
-    $('#statistics-button').text('Stats')
+    // capture phase: runs ahead of the bundle's handler, which shows its own list
+    $('#statistics-button').text('Stats')[0].addEventListener('click', event => {
+      event.stopImmediatePropagation()
+      openStats()
+    }, true)
     $('#audit').html('<span>Print </span>Steps').attr('aria-label', 'Print Steps').on('click', openSteps)
     $('#instructions').text('Info') // holds About as well
     $('#about').hide()
@@ -135209,6 +135234,54 @@ body.kids.party[data-look="trucks"] {
   // What a kind and level are called in Stats and in the list of problems already had.
   // Easy has just the kind's name, as it did before there were levels.
   const libraryName = (kind, level) => level === 'Easy' ? kind : kind + ' (' + level + ')'
+
+  // Which row and column a finished problem goes in
+  function statsPlace ({ type, difficulty }) {
+    const [, name, level] = /^(.*?)(?: \((\w+)\))?$/.exec(difficulty)
+    const random = type === 'Equation' ? 'Random Equation' : 'Random System'
+    if (name === 'Random') return { kind: random, level }
+    if (/^(Easy|Medium|Hard)$/.test(name)) return { kind: random, level: RANDOM_LEVELS[name] } // from before the library
+    return { kind: name, level: name === 'My Own' ? '' : level || 'Easy' }
+  }
+
+  // Every kind across every level: how many they solved, out of how many they tried
+  function openStats () {
+    const finished = probWorkArea.statisticsLog.results.filter(result => result.finished)
+      .map(result => ({ ...result, ...statsPlace(result) }))
+    const solved = finished.filter(result => result.success)
+    const dialog = openDialog(solved.length === 0
+      ? 'Solve a problem, and it will show up here!'
+      : 'You solved ' + solved.length + (solved.length === 1 ? ' problem!' : ' problems!')).addClass('kids-stats')
+
+    const kinds = Object.keys(LIBRARY)
+    for (const { kind } of finished) if (!kinds.includes(kind)) kinds.push(kind)
+    const levels = ['Easy', 'Medium', 'Hard'].concat(finished.some(({ level }) => level === 'Challenge') ? 'Challenge' : [])
+    const cell = (tag, fits) => {
+      const tried = finished.filter(fits)
+      const done = tried.filter(result => result.success).length
+      return $(tag).toggleClass('none', tried.length === 0).append(tried.length === 0
+        ? '<span aria-label="None yet">–</span>'
+        : [$('<b></b>').text(done), ' ', $('<small></small>').text('of ' + tried.length)])
+    }
+    const row = (name, fits) => $('<tr></tr>').append($('<th scope="row"></th>').text(name),
+      levels.map(level => cell('<td></td>', result => fits(result) && result.level === level)),
+      cell('<td class="all"></td>', fits))
+    const table = $('<table></table>').append(
+      $('<thead></thead>').append($('<tr></tr>').append('<td></td>', levels.concat('All').map(level => $('<th scope="col"></th>').text(level)))),
+      $('<tbody></tbody>').append(kinds.map(kind => row(kind, result => result.kind === kind))),
+      $('<tfoot></tfoot>').append(row('All', () => true)))
+    dialog.find('p').after($('<div class="stats-table" tabindex="0" role="group" aria-label="Problems you solved"></div>').append(table),
+      '<p class="stats-note">The big number is how many you solved. The small one is how many you tried.</p>')
+
+    // the one in the middle, so one they left open overnight doesn't change it
+    const times = solved.map(result => result.completionTime).filter(Number.isFinite).sort((a, b) => a - b)
+    if (times.length > 0) {
+      const seconds = Math.round(times[Math.floor(times.length / 2)] / 1000)
+      const minutes = Math.round(seconds / 60)
+      dialog.find('.stats-note').after($('<p></p>').text('One usually takes you about ' +
+        (seconds < 90 ? seconds + (seconds === 1 ? ' second.' : ' seconds.') : minutes + ' minutes.')))
+    }
+  }
 
   // A random problem of this kind and level, with no repeats until all of them have had a turn
   function pickFromLibrary (kind, level) {
