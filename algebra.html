@@ -132797,7 +132797,7 @@ body.kids.party[data-look="trucks"] {
   }
 
   const showCurveKey = () => curve.panel.find('.graph-key').empty().append(
-    $('<span></span>').text('left side − right side of ' + spacedText(curve.keyText).replace(/ /g, '\u00a0')).prepend('<i class="curve-key"></i>'))
+    $('<span></span>').text(spacedText(curve.keyText).replace(/ /g, '\u00a0')).prepend('<i class="curve-key"></i>'))
 
   const listOf = values => values.map(x => curve.letter + ' = ' + numberName(x)).join(' and ')
 
@@ -133446,6 +133446,15 @@ body.kids.party[data-look="trucks"] {
     }
   }
 
+  function shuffled (list) {
+    const mixed = list.slice()
+    for (let i = mixed.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [mixed[i], mixed[j]] = [mixed[j], mixed[i]]
+    }
+    return mixed
+  }
+
   // Children find a, b and c among the tiles, then put them into each part of the
   // formula. The equation changes only once every part has been tapped.
   function solveSquares (eq, button) {
@@ -133467,7 +133476,7 @@ body.kids.party[data-look="trucks"] {
 
     const dialog = openDialog('').addClass('kids-formula')
     const words = dialog.find('p').attr('role', 'status')
-    const tiles = $('<div class="formula-tiles" role="group" aria-label="Your equation"></div>')
+    const tiles = $('<div class="formula-tiles" role="group" aria-label="The tiles from your equation"></div>')
     const values = $('<div class="formula-values"></div>')
     const label = name => pretty(name).replace('·', '') // 4ac, the way it's always written
     const partButton = name => '<button type="button" data-part="' + name + '" disabled>' + label(name) + '</button>'
@@ -133506,13 +133515,18 @@ body.kids.party[data-look="trucks"] {
       words.text(why + ' Now tap each part of the formula to put your numbers in.')
     }
 
-    terms.forEach((term, i) => {
-      if (i > 0) tiles.append($('<span></span>').text(pretty(term.op)))
-      $('<button type="button"></button>').text(i > 0 ? pretty(term.text) : signedText(term)).appendTo(tiles)
+    // Each tile brings its own sign, and they're mixed up, so a, b and c have to be read off
+    // the tiles and not off the order they're in
+    const inOrder = names.map(name => quadratic[name].term).filter(i => i >= 0)
+    let mixed
+    do mixed = shuffled(inOrder)
+    while (mixed.length > 2 && mixed.every((i, at) => i === inOrder[at]))
+    for (const i of mixed) {
+      const text = signedText(terms[i])
+      $('<button type="button"></button>').text(text[0] === '−' ? text : '+' + text).appendTo(tiles)
         .on('click', event => choose(i, $(event.target)))
-    })
-    $('<button type="button" class="none">None</button>').on('click', event => choose(-1, $(event.target)))
-      .appendTo(tiles.append('<span>= 0</span>'))
+    }
+    $('<button type="button" class="none">None</button>').on('click', event => choose(-1, $(event.target))).appendTo(tiles)
 
     formula.on('click', 'button', event => {
       const part = $(event.target)
