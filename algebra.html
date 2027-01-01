@@ -132541,7 +132541,7 @@ body.kids.party[data-look="trucks"] {
     graph = readGraph(probWorkArea.problem)
     $('body').toggleClass('has-graph', graph !== null)
     if (!graph) return
-    graph.panel = graphPanel(graphPicture(graph.view, graph.letters, graph.lines, ''), 'Each equation as a line. Use the arrow keys to move your spot.', (x, y) => tapGraph({ x, y }), key => {
+    graph.panel = graphPanel(graphPicture(graph.view, graph.letters, graph.lines, ''), 'Each equation as a line. Use the arrow keys to move your spot.', (x, y) => tapGraph({ x, y }, true), key => {
       const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[key]
       if (!way) return false
       const { x, y } = graph.tried || graph.guess || { x: 0, y: 0 }
@@ -132578,16 +132578,33 @@ body.kids.party[data-look="trucks"] {
 
   const spotInWords = ({ x, y }) => graph.letters[0] + ' = ' + numberName(x) + ' and ' + graph.letters[1] + ' = ' + numberName(y)
 
-  function tapGraph ({ x, y }) {
+  // The spot on a line that a tap was meant for, or null if it wasn't near one. Where both
+  // are near, it's where they cross.
+  function spotOnLine ({ x, y }) {
+    const { view, lines, spot } = graph
+    const near = 0.05 // how much of the picture a fingertip can miss by
+    const far = line => Math.abs(line.a * x + line.b * y - line.c) / Math.hypot(line.a * view.span, line.b * view.spanY)
+    const close = lines.filter(line => line && far(line) < near).sort((p, q) => far(p) - far(q))
+    if (close.length === 0) return null
+    if (spot && Math.hypot((x - spot.x) / view.span, (y - spot.y) / view.spanY) < near) return { x: spot.x, y: spot.y }
+    const { a, b, c } = close[0]
+    const snap = n => Math.round(n / graphSnap()) * graphSnap() + 0
+    // a whole number one way, and whatever the line says the other way
+    return Math.abs(a * view.span) > Math.abs(b * view.spanY)
+      ? { x: (c - b * snap(y)) / a + 0, y: snap(y) }
+      : { x: snap(x), y: (c - a * snap(x)) / b + 0 }
+  }
+
+  function tapGraph ({ x, y }, isTap) {
     const { view } = graph
     const snap = (n, low) => Math.min(low + view.span, Math.max(low, Math.round(n / graphSnap()) * graphSnap())) + 0
-    const spot = { x: snap(x, view.left), y: snap(y, view.bottom) }
+    const spot = (graph.done && isTap && spotOnLine({ x, y })) || { x: snap(x, view.left), y: snap(y, view.bottom) }
     if (!graph.done) {
       graph.guess = spot
       sayGraph(spotInWords(spot) + '? Solve the equations to find out!')
     } else {
       graph.tried = spot
-      const fits = graph.start.map(({ a, b, c }) => Math.abs(a * spot.x + b * spot.y - c) < 1e-6)
+      const fits = graph.lines.map(line => line && Math.abs(line.a * spot.x + line.b * spot.y - line.c) < 1e-6) // the ones on the screen
       const at = 'At ' + spotInWords(spot) + ', '
       if (fits[0] && fits[1]) sayGraph(at + 'both equations are true!')
       else if (fits[0] || fits[1]) sayGraph(at + 'only Equation ' + (fits[0] ? 1 : 2) + ' is true. The spot has to be on both lines.')
