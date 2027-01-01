@@ -945,6 +945,19 @@ function processTermsForDragDropMult (appliedOperation, argumentExpr, expr) {
 }
 
 // from either side, remove a matching term, or just reverse the term
+/*
+ * Takes the minus off the first part of a product or quotient: -2 * x -> 2 * x, and
+ * -x / 2 -> x / 2. Returns null if the first part has no minus.
+ */
+function removeLeadingMinus (node) {
+  if (node.isParenthesisNode) return removeLeadingMinus(node.content)
+  if (!node.isOperatorNode) return null
+  if (node.fn === 'unaryMinus') return node.args[0]
+  if (node.fn !== 'multiply' && node.fn !== 'divide') return null
+  const first = removeLeadingMinus(node.args[0])
+  return first && new math.OperatorNode(node.op, node.fn, [first, ...node.args.slice(1)], node.implicit)
+}
+
 function tryReverseOperationOnTerms (appliedOperation, argumentExpr, side) {
   // if the drag/drop term is 0, then there's no change
   if (argumentExpr.equals(new Expression('0'))) {
@@ -988,6 +1001,13 @@ function tryReverseOperationOnTerms (appliedOperation, argumentExpr, side) {
     reversedOperation = reverseOperation(reversedOperation)
     argumentExpr = argumentExpr.cloneDeep()
     argumentExpr.removeUnaryMinus()
+  } else {
+    // the minus can also be on the first part of a product: -2 * x crosses as + 2 * x
+    const withoutMinus = removeLeadingMinus(argumentExpr.mathJsExpr)
+    if (withoutMinus !== null) {
+      reversedOperation = reverseOperation(reversedOperation)
+      argumentExpr = new Expression(withoutMinus.toString())
+    }
   }
 
   if (side.toString() === '0') { // NOTE: this currently relies on soft compare, breaks if we use ===
