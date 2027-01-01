@@ -2592,9 +2592,51 @@ module.exports = {
 },{}],9:[function(require,module,exports){
 const { debugLog } = require('./DebugStuff')
 
+const IDLE_AFTER = 2 * 60 * 1000
+
+/*
+ * Counts only the time someone is working. It stops while the page is hidden, and when nothing
+ * has been touched for a while, then carries on at the next touch.
+ */
+class ActiveClock {
+  constructor (now = Date.now) {
+    this.now = now
+    this.restart()
+  }
+
+  restart () {
+    this.counted = 0
+    this.lastActive = this.now()
+    this.paused = false
+  }
+
+  time () {
+    if (this.paused) return this.counted
+    // a computer's clock can be set back, which mustn't take time away
+    return this.counted + Math.min(Math.max(0, this.now() - this.lastActive), IDLE_AFTER)
+  }
+
+  active () {
+    this.counted = this.time()
+    this.lastActive = this.now()
+    this.paused = false
+  }
+
+  pause () {
+    this.counted = this.time()
+    this.paused = true
+  }
+
+  // For work done before the clock was restarted
+  add (time) {
+    this.counted += time
+  }
+}
+
 class StatisticsLog {
-  constructor (key) {
+  constructor (key, clock = new ActiveClock()) {
     this.key = key
+    this.clock = clock
 
     if (typeof window !== 'undefined') { // if in node.js, we'll start blank
       this.deserializeResults(localStorage.getItem(this.key))
@@ -2630,6 +2672,7 @@ class StatisticsLog {
     this.completeLatest(false)
 
     this.results.push(result)
+    this.clock.restart()
 
     this.pushToStorage()
   }
@@ -2696,7 +2739,7 @@ class StatisticsLog {
       if (!theResult.finished) {
         theResult.success = success
         theResult.finished = true
-        theResult.completionTime = Date.now() - theResult.startTime
+        theResult.completionTime = this.clock.time()
       }
     }
     this.pushToStorage()
@@ -2756,7 +2799,7 @@ function createFromClasslessObject (obj) {
   return pl
 }
 
-module.exports = { StatisticsLog, ProblemLog }
+module.exports = { StatisticsLog, ProblemLog, ActiveClock, IDLE_AFTER }
 
 },{"./DebugStuff":1}],10:[function(require,module,exports){
 class TermAndOp {
@@ -129185,6 +129228,30 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids-info ul { margin: 0; padding-left: 22px; }
 .kids-info li { margin-bottom: 10px; }
 
+/* ---- stats ---- */
+.kids .kids-stats { width: min(620px, 94vw); max-width: none; max-height: 92vh; overflow-y: auto; padding: 20px; }
+.kids-stats .kids-choices { margin-bottom: 14px; }
+.stats-table { overflow-x: auto; margin-bottom: 12px; }
+.stats-table table { width: 100%; border-collapse: collapse; }
+.stats-table :is(th, td) { padding: 7px 6px; border: 0; text-align: center; white-space: nowrap; }
+.stats-table th[scope="row"] { text-align: left; white-space: normal; line-height: 1.2; }
+.stats-table tbody tr:nth-child(odd) { background: var(--slot); }
+.stats-table :is(thead, tfoot) { border: solid var(--line); border-width: 0 0 2px; }
+.stats-table tfoot { border-width: 2px 0 0; }
+.stats-table td b { font-size: 21px; }
+.stats-table small { font-size: 14px; }
+.stats-table .none { opacity: .55; }
+.kids-stats .stats-note { font-size: 16px; }
+.kids-stats > div:last-child { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 20px; background: var(--board); }
+@media (max-width: 480px) {
+  .kids .kids-stats { padding: 14px 10px; }
+  .stats-table :is(th, td) { padding: 5px 2px; font-size: 14px; }
+  .stats-table td b { font-size: 19px; }
+  .stats-table b:only-child { font-size: 15px; }
+  .stats-table th[scope="col"] { font-size: 13px; }
+  .stats-table small { display: block; font-size: 12px; line-height: 1; }
+}
+
 /* ---- reactions ---- */
 .kids .pop { animation: pop .55s cubic-bezier(.3, 1.6, .5, 1); }
 .kids .nope { animation: nope .45s; }
@@ -133285,24 +133352,30 @@ body.kids.party[data-look="trucks"] {
     return dialog
   }
 
-  function openInfo () {
-    const pages = {
-      Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
-      About: $('<p></p>').text(aboutText())
-    }
-    const tabs = $('<div class="kids-choices" role="group" aria-label="Info"></div>')
-    const page = $('<div class="kids-info" tabindex="0"></div>').append(Object.values(pages))
+  // A button for each page, showing one page at a time
+  function tabsFor (title, pages, onShow) {
+    const tabs = $('<div class="kids-choices" role="group"></div>').attr('aria-label', title)
     const show = name => {
       for (const other in pages) pages[other].toggle(other === name)
       tabs.children().each(function () {
         $(this).attr('aria-pressed', String(this.textContent === name))
       })
-      page.scrollTop(0)
+      onShow()
     }
     for (const name in pages) {
       $('<button type="button"></button>').text(name).on('click', () => show(name)).appendTo(tabs)
     }
-    show('Instructions')
+    show(Object.keys(pages)[0])
+    return tabs
+  }
+
+  function openInfo () {
+    const pages = {
+      Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
+      About: $('<p></p>').text(aboutText())
+    }
+    const page = $('<div class="kids-info" tabindex="0"></div>').append(Object.values(pages))
+    const tabs = tabsFor('Info', pages, () => page.scrollTop(0))
     const dialog = openDialog('').attr('aria-label', 'Info')
     dialog.children('p').replaceWith(tabs, page)
     dialog.find('.ok').trigger('focus')
@@ -133971,6 +134044,7 @@ body.kids.party[data-look="trucks"] {
   function startStory (id, level) {
     endStory()
     story = newStory(id, level)
+    story.startedAt = probWorkArea.statisticsLog.clock.time()
     celebrated = ended = false
     hideBubble()
     $('.hat-party, #kids-prize').remove()
@@ -134343,7 +134417,11 @@ body.kids.party[data-look="trucks"] {
     story.step = 'solve'
     story.problem = new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', libraryName('Stories', story.level), equations)
     drawStory()
+    // building the equation is part of the work, so it counts in the time too
+    const clock = probWorkArea.statisticsLog.clock
+    const building = clock.time() - story.startedAt
     probWorkArea.setupForNewProblem(story.problem)
+    clock.add(building)
     sayInView(equations.length > 1 ? 'Now solve them, one move at a time!' : 'Now solve it, one move at a time!')
   }
 
@@ -134963,7 +135041,11 @@ body.kids.party[data-look="trucks"] {
       remember('ALGEBRA_BUTTON_LABELS', on ? 'on' : 'off')
     })
     setLabels(remember('ALGEBRA_BUTTON_LABELS') !== 'off')
-    $('#statistics-button').text('Stats')
+    // capture phase: runs ahead of the bundle's handler, which shows its own list
+    $('#statistics-button').text('Stats')[0].addEventListener('click', event => {
+      event.stopImmediatePropagation()
+      openStats()
+    }, true)
     $('#audit').html('<span>Print </span>Steps').attr('aria-label', 'Print Steps').on('click', openSteps)
     $('#instructions').text('Info') // holds About as well
     $('#about').hide()
@@ -135210,6 +135292,65 @@ body.kids.party[data-look="trucks"] {
   // Easy has just the kind's name, as it did before there were levels.
   const libraryName = (kind, level) => level === 'Easy' ? kind : kind + ' (' + level + ')'
 
+  // Which row and column a finished problem goes in
+  function statsPlace ({ type, difficulty }) {
+    const [, name, level] = /^(.*?)(?: \((\w+)\))?$/.exec(difficulty)
+    const random = type === 'Equation' ? 'Random Equation' : 'Random System'
+    if (name === 'Random') return { kind: random, level }
+    if (/^(Easy|Medium|Hard)$/.test(name)) return { kind: random, level: RANDOM_LEVELS[name] } // from before the library
+    return { kind: name, level: name === 'My Own' ? '' : level || 'Easy' }
+  }
+
+  // 70 seconds is 1:10
+  function clockTime (milliseconds) {
+    const seconds = Math.max(1, Math.round(milliseconds / 1000))
+    if (seconds >= 3600) return Math.round(seconds / 3600) + ' hr'
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  }
+
+  // Every kind across every level: how many they solved, and how long one takes
+  function openStats () {
+    const finished = probWorkArea.statisticsLog.results.filter(result => result.finished)
+      .map(result => ({ ...result, ...statsPlace(result) }))
+    const solved = finished.filter(result => result.success)
+    const dialog = openDialog(solved.length === 0
+      ? 'Solve a problem, and it will show up here!'
+      : 'You solved ' + solved.length + (solved.length === 1 ? ' problem!' : ' problems!')).addClass('kids-stats')
+
+    const kinds = Object.keys(LIBRARY)
+    for (const { kind } of finished) if (!kinds.includes(kind)) kinds.push(kind)
+    const levels = ['Easy', 'Medium', 'Hard'].concat(finished.some(({ level }) => level === 'Challenge') ? 'Challenge' : [])
+    const solvedOfTried = results => results.length === 0
+      ? null
+      : [$('<b></b>').text(results.filter(result => result.success).length), ' ', $('<small></small>').text('of ' + results.length)]
+    // the one in the middle, so one they left open overnight doesn't change it
+    const usualTime = results => {
+      const times = results.filter(result => result.success && Number.isFinite(result.completionTime))
+        .map(result => result.completionTime).sort((a, b) => a - b)
+      return times.length === 0 ? null : $('<b></b>').text(clockTime(times[Math.floor((times.length - 1) / 2)]))
+    }
+    const page = (title, note, inside) => {
+      const cell = fits => {
+        const shown = inside(finished.filter(fits))
+        return $('<td></td>').toggleClass('none', !shown).append(shown || '<span aria-label="None yet">–</span>')
+      }
+      const row = (name, fits) => $('<tr></tr>').append($('<th scope="row"></th>').text(name),
+        levels.map(level => cell(result => fits(result) && result.level === level)), cell(fits))
+      const table = $('<table></table>').append(
+        $('<thead></thead>').append($('<tr></tr>').append('<td></td>', levels.concat('All').map(level => $('<th scope="col"></th>').text(level)))),
+        $('<tbody></tbody>').append(kinds.map(kind => row(kind, result => result.kind === kind))),
+        $('<tfoot></tfoot>').append(row('All', () => true)))
+      return $('<section></section>').append(
+        $('<div class="stats-table" tabindex="0" role="group"></div>').attr('aria-label', title).append(table),
+        $('<p class="stats-note"></p>').text(note))
+    }
+    const pages = {
+      Solved: page('Problems you solved', 'The big number is how many you solved. The small one is how many you tried.', solvedOfTried),
+      Times: page('How long one takes you', 'How long it usually takes you to solve one. 1:10 is 1 minute and 10 seconds.', usualTime)
+    }
+    dialog.find('p').first().after(tabsFor('Stats', pages, () => dialog.scrollTop(0)), Object.values(pages))
+  }
+
   // A random problem of this kind and level, with no repeats until all of them have had a turn
   function pickFromLibrary (kind, level) {
     const all = LIBRARY[kind][level]
@@ -135356,6 +135497,17 @@ body.kids.party[data-look="trucks"] {
     probWorkArea.updateNewProblemForm()
   }
 
+  // Stats times stop while nobody is working
+  function watchForIdle () {
+    const clock = probWorkArea.statisticsLog.clock
+    // capture phase, so a drag or a button that keeps its events to itself still counts
+    for (const event of ['pointerdown', 'pointermove', 'touchmove', 'keydown', 'wheel', 'scroll']) {
+      document.addEventListener(event, () => { if (!document.hidden) clock.active() }, { capture: true, passive: true })
+    }
+    document.addEventListener('visibilitychange', () => document.hidden ? clock.pause() : clock.active())
+    if (document.hidden) clock.pause() // opened in a tab nobody has looked at yet
+  }
+
   // Registered after the bundle's own ready handler, so probWorkArea exists by now
   $(function () {
     $('body').addClass('kids')
@@ -135366,6 +135518,7 @@ body.kids.party[data-look="trucks"] {
     // shouldn't count in Stats.
     probWorkArea.statisticsLog.results.pop()
     startFromLibrary(FIRST_KIND, 'Easy')
+    watchForIdle()
     keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
     if (keepHints) setParty(true)
   })
