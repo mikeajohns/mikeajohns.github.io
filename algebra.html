@@ -129648,6 +129648,7 @@ body.kids.party[data-look="trucks"] {
 .story-foot { display: block; width: 0; margin: 0 auto; border: solid transparent; border-width: 0 21px 25px; border-bottom-color: #17264d; }
 .story-holders { display: inline-flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 5px; }
 .story-holder { width: 58px; height: 62px; }
+.story-share { height: 84px; }
 .story-scale .story-holders { max-width: calc(var(--across) * 63px); }
 .story-look .story-holder { width: 78px; height: 83px; }
 .story-holder :is(path, circle, ellipse), .story-items :is(path, circle, ellipse) { stroke-linejoin: round; stroke-linecap: round; }
@@ -129660,6 +129661,11 @@ body.kids.party[data-look="trucks"] {
 .story-maker { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .kids .story-maker .story-tile { cursor: pointer; border-color: #2466b8; }
 .kids .story-back, .kids.party .story-back { display: block; margin: 12px auto; background: #fff; box-shadow: inset 0 0 0 2px #2466b8; color: #17264d; }
+.story-signs { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+.kids .story-signs button, .kids.party .story-signs button { display: grid; flex: 0 1 92px; justify-items: center; min-width: 0; margin: 0; padding: 4px 6px 7px; background: #e2f1ff; box-shadow: inset 0 0 0 2px #2466b8; color: #17264d; }
+.kids .story-signs button[aria-pressed="true"] { background: #2466b8; color: #fff; }
+.story-signs b { font-size: 28px; line-height: 1.1; }
+.story-signs small { font-size: 14px; white-space: nowrap; }
 .story-row { margin: 0 0 10px; padding: 6px 8px 10px; border-radius: 18px; box-shadow: inset 0 0 0 2px #dfe4ea; }
 .story-row.on-scale { box-shadow: inset 0 0 0 3px #2466b8; }
 .story-row.done { background: #e4f5e9; box-shadow: none; }
@@ -129677,6 +129683,10 @@ body.kids.party[data-look="trucks"] {
   .story-spot { min-width: 74px; padding: 6px; gap: 5px; }
   .kids .story-tile { font-size: 23px; min-width: 44px; padding: 4px 9px; }
   .story-holder { width: 46px; height: 49px; }
+  .story-share { height: 67px; }
+  .story-signs { gap: 6px; }
+  .kids .story-signs button { padding-inline: 2px; }
+  .story-signs small { font-size: 13px; }
   .story-look .story-holder { width: 62px; height: 66px; }
   .story-scale .story-holders { max-width: calc(var(--across) * 51px); }
   .story-pan { gap: 5px 8px; }
@@ -130429,13 +130439,104 @@ body.kids.party[data-look="trucks"] {
   const times = n => n === 2 ? 'twice' : n + ' times'
 
   /*
-   * Medium and Hard. `ranges` are rolled, and `work` adds what follows from them. Each part
-   * is [its words, its tile, more about it if the words don't say enough]. An equation is a
-   * list of parts, the first of them alone on its side: 'cab' is c = a + b. A part that is
-   * in no equation is there to be ignored. Hard has a second mystery, {?y} or {!y}, and a
-   * second equation.
+   * All the others. `ranges` are rolled, and `work` adds what follows from them. Each part
+   * is [its words, its tile, more about it, for Easy, if the words don't say enough]. An
+   * equation is a list of parts, the first of them alone on its side: 'cab' is c = a + b, and
+   * 'ab=cd' is a + b = c + d. With a `sign`, 'cab' is a + b < c, or whichever sign it is. A
+   * part that is in no equation is there to be ignored. Hard has a second mystery, {?y} or
+   * {!y}, and a second equation.
    */
   const LONGER_STORIES = {
+    chest: {
+      level: 'Easy',
+      tellings: [
+        '{a} the coins in a chest equally. Each pirate already had {b}. Now each one has {c}. {?}',
+        'The captain wants to know {!} {a} them equally. Each pirate already had {b}, and now each one has {c}.'
+      ],
+      ranges: { k: [2, 5], q: [3, 7], b: [2, 6] },
+      work: n => ({ x: n.k * n.q, c: n.q + n.b }),
+      parts: n => ({
+        a: [n.k + ' pirates share', 'x / ' + n.k, n.k + ' pirates share x coins'],
+        b: [n.b + ' coins', n.b],
+        c: [n.c + ' coins', n.c]
+      }),
+      equations: ['cab'],
+      ask: 'How many coins were in the chest?',
+      goal: 'how many coins were in the chest',
+      means: 'the coins in the chest',
+      answer: n => 'There were ' + n.x + ' coins in the chest.',
+      wrong: n => ['Each pirate has ' + n.x + ' coins.', 'There are ' + n.x + ' pirates.'],
+      holders: { x: 'chest' },
+      item: 'coin'
+    },
+    grandma: {
+      level: 'Easy',
+      tellings: [
+        'Grandma bakes cookies, and {a} them equally. Each kid eats {b} and has {c} left. {?}',
+        'Help Grandma remember {!} {a} them equally. Each kid eats {b} and has {c} left.'
+      ],
+      ranges: { k: [2, 5], q: [4, 8], b: [2, 3] },
+      work: n => ({ x: n.k * n.q, c: n.q - n.b }),
+      parts: n => ({
+        a: [n.k + ' kids share', 'x / ' + n.k, n.k + ' kids share x cookies'],
+        b: [n.b + ' cookies', -n.b],
+        c: [n.c + ' cookies', n.c]
+      }),
+      equations: ['cab'],
+      ask: 'How many cookies did she bake?',
+      goal: 'how many cookies she baked',
+      means: 'the cookies she baked',
+      answer: n => 'Grandma baked ' + n.x + ' cookies.',
+      wrong: n => ['Each kid got ' + n.x + ' cookies.', 'Grandma has ' + n.x + ' cookies left.'],
+      holders: { x: 'box' },
+      item: 'cookie'
+    },
+    shopping: {
+      level: 'Easy',
+      tellings: [
+        'Kim has {c}. She gets {b}, and she wants tacos that cost {a}. {?}',
+        'Kim wants to know {!} The tacos cost {a}. She also gets {b}, and she has {c}.'
+      ],
+      ranges: { x: [3, 7], k: [2, 4], b: [2, 6] },
+      work: n => ({ c: n.k * n.x + n.b }),
+      parts: n => ({
+        a: ['$' + n.k + ' each', n.k + ' * x', 'x tacos at $' + n.k + ' each'],
+        b: ['a $' + n.b + ' drink', n.b],
+        c: ['$' + n.c + ' to spend', n.c]
+      }),
+      equations: ['cab'],
+      sign: '<=',
+      ask: 'How many tacos can she buy?',
+      goal: 'how many tacos she can buy',
+      means: 'the number of tacos she buys',
+      answer: n => 'Kim can buy ' + n.x + ' tacos or fewer.',
+      wrong: n => ['Kim has to buy ' + n.x + ' tacos or more.', 'Tacos cost $' + n.x + ' or less.'],
+      holders: { x: 'bag' },
+      item: 'coin'
+    },
+    prize: {
+      level: 'Easy',
+      tellings: [
+        'You need at least {c} to win a giant teddy bear. Leo has {b}, and he gets {a}. {?}',
+        'Leo wants a giant teddy bear, so he needs to know {!} He gets {a}. He already has {b}, and the bear takes at least {c}.'
+      ],
+      ranges: { x: [3, 7], k: [2, 4], b: [2, 6] },
+      work: n => ({ c: n.k * n.x + n.b }),
+      parts: n => ({
+        a: [n.k + ' points for each win', n.k + ' * x', 'x wins at ' + n.k + ' points each'],
+        b: [n.b + ' points', n.b],
+        c: [n.c + ' points', n.c]
+      }),
+      equations: ['cab'],
+      sign: '>=',
+      ask: 'How many games does he need to win?',
+      goal: 'how many games he needs to win',
+      means: 'the number of games he wins',
+      answer: n => 'Leo needs to win ' + n.x + ' games or more.',
+      wrong: n => ['Leo can win ' + n.x + ' games at most.', 'Leo needs ' + n.x + ' more points.'],
+      holders: { x: 'ticket' },
+      item: 'ball'
+    },
     stickers: {
       level: 'Medium',
       tellings: [
@@ -130445,8 +130546,8 @@ body.kids.party[data-look="trucks"] {
       ranges: { x: [3, 8], m: [2, 4], e: [7, 12] },
       work: n => ({ c: n.x + n.m * n.x }),
       parts: n => ({
-        a: ['Ana has', 'x', 'Ana has x stickers'],
-        b: [times(n.m) + ' as many', n.m + ' * x', 'Ben has ' + times(n.m) + ' as many'],
+        a: ['Ana has', 'x'],
+        b: [times(n.m) + ' as many', n.m + ' * x'],
         c: [n.c + ' stickers', n.c],
         e: [n.e + ' years old', n.e]
       }),
@@ -130468,8 +130569,8 @@ body.kids.party[data-look="trucks"] {
       ranges: { x: [3, 8], m: [2, 3], d: [2, 6], e: [5, 12] },
       work: n => ({ c: n.x + n.m * n.x + n.d }),
       parts: n => ({
-        a: ['the small chest', 'x', 'the small chest has x coins'],
-        b: [times(n.m) + ' as many', n.m + ' * x', 'the big chest has ' + times(n.m) + ' as many'],
+        a: ['the small chest', 'x'],
+        b: [times(n.m) + ' as many', n.m + ' * x'],
         c: [n.c + ' coins', n.c],
         d: [n.d + ' coins', n.d],
         e: [n.e + ' pirates', n.e]
@@ -130492,7 +130593,7 @@ body.kids.party[data-look="trucks"] {
       ranges: { x: [3, 7], k: [3, 5], b: [2, 6], e: [4, 8] },
       work: n => ({ c: n.k * n.x + n.b }),
       parts: n => ({
-        a: [n.k + ' robots', n.k + ' * x', n.k + ' robots with x batteries in each'],
+        a: [n.k + ' robots', n.k + ' * x'],
         b: [n.b + ' batteries', n.b],
         c: [n.c + ' batteries', n.c],
         e: [n.e + ' wheels', n.e]
@@ -130515,7 +130616,7 @@ body.kids.party[data-look="trucks"] {
       ranges: { x: [4, 8], k: [2, 4], b: [2, 6], e: [5, 12] },
       work: n => ({ c: n.k * n.x - n.b }),
       parts: n => ({
-        a: [n.k + ' bags', n.k + ' * x', n.k + ' bags with x balloons in each'],
+        a: [n.k + ' bags', n.k + ' * x'],
         b: [n.b + ' balloons popped', -n.b],
         c: [n.c + ' balloons are left', n.c],
         e: [n.e + ' friends', n.e]
@@ -130538,7 +130639,7 @@ body.kids.party[data-look="trucks"] {
       ranges: { x: [3, 8], m: [2, 3], d: [2, 6], e: [4, 9] },
       work: n => ({ c: n.x + n.m * n.x - n.d }),
       parts: n => ({
-        a: ['some dogs', 'x', 'the shelter has x dogs'],
+        a: ['some dogs', 'x'],
         b: [times(n.m) + ' as many cats', n.m + ' * x'],
         c: [n.c + ' pets are left', n.c],
         d: [n.d + ' pets went home', -n.d],
@@ -130608,7 +130709,7 @@ body.kids.party[data-look="trucks"] {
       ranges: { x: [2, 6], e: [7, 12] },
       work: n => ({ c: 6 * n.x }),
       parts: n => ({
-        a: ['Ivy scored', 'x', 'Ivy scored x goals'],
+        a: ['Ivy scored', 'x'],
         b: ['twice as many as Ivy', '2 * x'],
         c: [n.c + ' goals', n.c],
         d: ['3 times as many as Ivy', '3 * x'],
@@ -130622,6 +130723,199 @@ body.kids.party[data-look="trucks"] {
       wrong: n => ['Max scored ' + n.x + ' goals.', 'Ivy played ' + n.x + ' games.'],
       holders: { x: 'bag' },
       item: 'ball'
+    },
+    vans: {
+      level: 'Medium',
+      tellings: [
+        'Kids on a class trip split up equally into {a}. Each van also has {b}, so {c} ride in each one. The trip takes {e}. {?}',
+        'The teacher needs to know {!} They split up equally into {a} for a trip that takes {e}. Each van also has {b}, and that makes {c} in each one.'
+      ],
+      ranges: { k: [2, 5], q: [4, 8], b: [2, 3], e: [4, 12] },
+      work: n => ({ x: n.k * n.q, c: n.q + n.b }),
+      parts: n => ({
+        a: [n.k + ' vans', 'x / ' + n.k],
+        b: [n.b + ' adults', n.b],
+        c: [n.c + ' people', n.c],
+        e: [n.e + ' hours', n.e]
+      }),
+      equations: ['cab'],
+      ask: 'How many kids are on the trip?',
+      goal: 'how many kids are on the trip',
+      means: 'all the kids on the trip',
+      answer: n => 'There are ' + n.x + ' kids on the trip.',
+      wrong: n => ['There are ' + n.x + ' kids in each van.', 'The trip takes ' + n.x + ' hours.'],
+      holders: { x: 'truck' },
+      item: 'marble'
+    },
+    charging: {
+      level: 'Medium',
+      tellings: [
+        'A lab shares its batteries equally between {a}. Each robot has {e}. It uses up {b} and has {c} left. {?}',
+        'You need to figure out {!} The lab shares them equally between {a} with {e} each. Every robot uses up {b} and has {c} left.'
+      ],
+      ranges: { k: [2, 5], q: [5, 9], b: [2, 4], e: [3, 12] },
+      work: n => ({ x: n.k * n.q, c: n.q - n.b }),
+      parts: n => ({
+        a: [n.k + ' robots', 'x / ' + n.k],
+        b: [n.b + ' batteries', -n.b],
+        c: [n.c + ' batteries', n.c],
+        e: [n.e + ' wheels', n.e]
+      }),
+      equations: ['cab'],
+      ask: 'How many batteries did the lab have?',
+      goal: 'how many batteries a lab had',
+      means: 'all the batteries the lab had',
+      answer: n => 'The lab had ' + n.x + ' batteries.',
+      wrong: n => ['Each robot got ' + n.x + ' batteries.', 'The lab had ' + n.x + ' robots.'],
+      holders: { x: 'box' },
+      item: 'battery'
+    },
+    weeks: {
+      level: 'Medium',
+      tellings: [
+        'Ana has {a} and saves {b}. Ben is {e}. He has {c} and saves {d}. One day they have the same amount! {?}',
+        'You need to figure out {!} Ben starts with {c} and saves {d}. Ana starts with {a} and saves {b}. Ben is {e}.'
+      ],
+      ranges: { x: [2, 6], b: [2, 3], f: [1, 3], c: [2, 8], e: [7, 12] },
+      work: n => ({ a: n.c + n.f * n.x, d: n.b + n.f }),
+      fine: n => n.a + n.b * n.x <= 36,
+      parts: n => ({
+        a: ['$' + n.a, n.a],
+        b: ['$' + n.b + ' a week', n.b + ' * x'],
+        c: ['$' + n.c, n.c],
+        d: ['$' + n.d + ' a week', n.d + ' * x'],
+        e: [n.e + ' years old', n.e]
+      }),
+      equations: ['ab=cd'],
+      ask: 'How many weeks does that take?',
+      goal: 'how many weeks it takes until Ana and Ben have the same amount',
+      means: 'the number of weeks',
+      answer: n => 'They have the same amount after ' + n.x + ' weeks.',
+      wrong: n => ['They both have $' + n.x + '.', 'Ben saves for ' + n.x + ' weeks more than Ana.'],
+      holders: { x: 'jar' },
+      item: 'coin'
+    },
+    rounds: {
+      level: 'Medium',
+      tellings: [
+        'The Red Team has {a} and scores {b}. The Blue Team has {c} and scores {d}. Each team has {e}. After a while they’re tied! {?}',
+        'The coach wants to know {!} Blue has {c} and scores {d}. Red has {a} and scores {b}. Each team has {e}.'
+      ],
+      ranges: { x: [2, 6], b: [2, 3], f: [1, 3], c: [2, 8], e: [5, 11] },
+      work: n => ({ a: n.c + n.f * n.x, d: n.b + n.f }),
+      fine: n => n.a + n.b * n.x <= 36,
+      parts: n => ({
+        a: [n.a + ' points', n.a],
+        b: [n.b + ' points a round', n.b + ' * x'],
+        c: [n.c + ' points', n.c],
+        d: [n.d + ' points a round', n.d + ' * x'],
+        e: [n.e + ' players', n.e]
+      }),
+      equations: ['ab=cd'],
+      ask: 'How many rounds does that take?',
+      goal: 'how many rounds it takes until Red and Blue are tied',
+      means: 'the number of rounds',
+      answer: n => 'They’re tied after ' + n.x + ' rounds.',
+      wrong: n => ['Both teams have ' + n.x + ' points.', 'Blue wins by ' + n.x + ' points.'],
+      holders: { x: 'bag' },
+      item: 'ball'
+    },
+    parks: {
+      level: 'Medium',
+      tellings: [
+        'Space Park costs {a} to get in and {b}. Dino Park costs {c} to get in and {d}. Both are open for {e}. {?}',
+        'Kai wants to know {!} Dino Park costs {c} to get in and {d}, and it’s open for {e}. Space Park costs {a} to get in and {b}.'
+      ],
+      ranges: { x: [2, 6], b: [2, 3], f: [1, 3], c: [2, 8], e: [7, 12] },
+      work: n => ({ a: n.c + n.f * n.x, d: n.b + n.f }),
+      fine: n => n.a + n.b * n.x <= 36,
+      parts: n => ({
+        a: ['$' + n.a, n.a],
+        b: ['$' + n.b + ' a ride', n.b + ' * x'],
+        c: ['$' + n.c, n.c],
+        d: ['$' + n.d + ' a ride', n.d + ' * x'],
+        e: [n.e + ' hours', n.e]
+      }),
+      equations: ['ab=cd'],
+      ask: 'How many rides make both parks cost the same?',
+      goal: 'how many rides make both parks cost the same',
+      means: 'the number of rides',
+      answer: n => 'They cost the same if you go on ' + n.x + ' rides.',
+      wrong: n => ['Both parks cost $' + n.x + '.', 'Dino Park has ' + n.x + ' more rides.'],
+      holders: { x: 'ticket' },
+      item: 'coin'
+    },
+    shuttle: {
+      level: 'Medium',
+      tellings: [
+        'A space shuttle holds at most {c}. First {b} get on. Then {a} get on, and they fly past {e}. {?}',
+        'The captain needs to know {!} The shuttle holds at most {c}, and {b} are on it already. It’s waiting for {a}, and then it will fly past {e}.'
+      ],
+      ranges: { x: [2, 6], k: [3, 5], b: [2, 7], e: [7, 12] },
+      work: n => ({ c: n.k * n.x + n.b }),
+      parts: n => ({
+        a: ['teams of ' + n.k + ' aliens', n.k + ' * x'],
+        b: [n.b + ' aliens', n.b],
+        c: [n.c + ' aliens', n.c],
+        e: [n.e + ' moons', n.e]
+      }),
+      equations: ['cab'],
+      sign: '<=',
+      ask: 'How many teams can get on?',
+      goal: 'how many teams can get on the space shuttle',
+      means: 'the number of teams',
+      answer: n => n.x + ' teams or fewer can get on.',
+      wrong: n => ['At least ' + n.x + ' teams have to get on.', 'A team has ' + n.x + ' aliens or fewer.'],
+      holders: { x: 'rocket' },
+      item: 'alien'
+    },
+    race: {
+      level: 'Medium',
+      tellings: [
+        'Ana has {c}. Ben is {e}. He has {b} and saves {a}, and he wants more money than Ana. {?}',
+        'You need to figure out {!} Ben has {b} and saves {a}. Ana has {c}. Ben is {e}.'
+      ],
+      ranges: { x: [3, 7], k: [2, 4], b: [2, 7], e: [8, 13] },
+      work: n => ({ c: n.k * n.x + n.b }),
+      parts: n => ({
+        a: ['$' + n.k + ' a week', n.k + ' * x'],
+        b: ['$' + n.b, n.b],
+        c: ['$' + n.c, n.c],
+        e: [n.e + ' years old', n.e]
+      }),
+      equations: ['cab'],
+      sign: '>',
+      ask: 'How many weeks will it take?',
+      goal: 'how many weeks it takes until Ben has more money than Ana',
+      means: 'the number of weeks Ben saves',
+      answer: n => 'Ben has to save for more than ' + n.x + ' weeks.',
+      wrong: n => ['Ben gets there in less than ' + n.x + ' weeks.', 'Ben has to save more than $' + n.x + ' a week.'],
+      holders: { x: 'jar' },
+      item: 'coin'
+    },
+    tower: {
+      level: 'Medium',
+      tellings: [
+        'Zoe is {e}. Her tower is {b} tall, and she adds {a}. It falls over when it gets to {c}. {?}',
+        'Zoe wants to know {!} It’s {b} tall now, and it falls over when it gets to {c}. She adds {a}. Zoe is {e}.'
+      ],
+      ranges: { x: [3, 7], k: [2, 4], b: [2, 6], e: [8, 12] },
+      work: n => ({ c: n.k * n.x + n.b }),
+      parts: n => ({
+        a: [n.k + ' blocks a minute', n.k + ' * x'],
+        b: [n.b + ' blocks', n.b],
+        c: [n.c + ' blocks', n.c],
+        e: [n.e + ' years old', n.e]
+      }),
+      equations: ['cab'],
+      sign: '<',
+      ask: 'How long does it stay up?',
+      goal: 'how long her tower stays up',
+      means: 'the number of minutes',
+      answer: n => 'It stays up for less than ' + n.x + ' minutes.',
+      wrong: n => ['It stays up for more than ' + n.x + ' minutes.', 'It’s less than ' + n.x + ' blocks tall.'],
+      holders: { x: 'box' },
+      item: 'block'
     },
     lunch: {
       level: 'Hard',
@@ -130787,7 +131081,7 @@ body.kids.party[data-look="trucks"] {
     }
   }
   const storiesAt = level => Object.keys(LONGER_STORIES).filter(id => LONGER_STORIES[id].level === level)
-  LIBRARY.Stories = { Easy: Object.keys(STORIES), Medium: storiesAt('Medium'), Hard: storiesAt('Hard') }
+  LIBRARY.Stories = { Easy: Object.keys(STORIES).concat(storiesAt('Easy')), Medium: storiesAt('Medium'), Hard: storiesAt('Hard') }
 
   const FIRST_KIND = 'Like Terms' // the page opens with an easy one of these
 
@@ -133651,7 +133945,7 @@ body.kids.party[data-look="trucks"] {
   }
 
   function newStory (id, level) {
-    const made = level === 'Easy' ? makeEasy(id) : makeLonger(id)
+    const made = STORIES[id] ? makeEasy(id) : makeLonger(id)
     const mysteries = [{ key: '?', letter: 'x', ask: made.ask, goal: made.goal, means: made.means }]
     if (made.y) mysteries.push({ key: '?y', letter: 'y', ...made.y })
     return {
@@ -133735,7 +134029,7 @@ body.kids.party[data-look="trucks"] {
     }
     $('<p class="story-note" role="status" tabindex="-1"></p>').text(story.note).appendTo(work)
     // no picture for “4 more than Ana”: it would give away who has more
-    if (step === 'mystery' && level === 'Easy' && story.nums.a > 1) {
+    if (step === 'mystery' && story.nums && story.nums.a > 1) {
       const { parts, nums } = story
       $('<div class="story-card story-look"></div>').append(
         $('<div></div>').append(tilePicture(parts.a.tile, '?'), tilePicture(parts.b.tile)),
@@ -133745,6 +134039,7 @@ body.kids.party[data-look="trucks"] {
       const card = $('<div class="story-card"></div>').appendTo(work)
       if (step === 'build') card.append(making ? tileMaker() : storySpot('tray'))
       card.append(eachRow(equationRow))
+      if (story.sign && step === 'build') card.append(signPicker())
       if (step === 'build' && story.held && level !== 'Easy') {
         $('<button type="button" class="story-back" data-story="back">Put It Back</button>').on('click', () => putBack(story.held)).appendTo(card)
       }
@@ -133754,8 +134049,8 @@ body.kids.party[data-look="trucks"] {
     else if (step === 'check') {
       if (!isPair) work.append(scale(rowAt(0))) // two would push the choices off a phone
     } else if (step !== 'mystery' && !(isPair && onScale().length === 0)) work.append(scale(rowAt(story.row), isPair && 'Equation ' + (story.row + 1)))
-    if (step === 'build' && !making && sides.tray.length === 0 && (level === 'Easy' ? used.length === 3 : onScale().length > 1)) {
-      $('<button type="button" class="story-go" data-story="go"></button>').text(isPair ? 'Does equation ' + (story.row + 1) + ' balance?' : 'Does it balance?').on('click', () => {
+    if (step === 'build' && !making && sides.tray.length === 0 && (level === 'Easy' ? onScale().length === Object.keys(story.parts).length : onScale().length > 1) && (!story.sign || story.picked)) {
+      $('<button type="button" class="story-go" data-story="go"></button>').text(isPair ? 'Does equation ' + (story.row + 1) + ' balance?' : story.sign ? 'Does it fit the story?' : 'Does it balance?').on('click', () => {
         tryBalance()
         bringIntoView('#kids-story-work')
       }).appendTo(work)
@@ -133774,6 +134069,11 @@ body.kids.party[data-look="trucks"] {
   }
 
   const capital = text => text[0].toUpperCase() + text.slice(1)
+
+  // The two sides of an equation in a story: 'cab' is c = a + b, and 'ab=cd' is a + b = c + d
+  const halves = equation => equation.includes('=') ? equation.split('=') : [equation[0], equation.slice(1)]
+  const SIGN_WORDS = { '<': 'less than', '<=': 'at most', '>=': 'at least', '>': 'more than' }
+  const dragIt = () => '. Now drag it to one side' + (story.sign ? '!' : ' of the =.')
 
   function storySay (note) {
     story.note = note
@@ -133794,7 +134094,7 @@ body.kids.party[data-look="trucks"] {
       storySay(yes + (level === 'Easy'
         ? 'Now tap the other parts of the story to turn them into tiles.'
         : level === 'Medium'
-          ? 'Now tap the parts that help, to turn them into tiles. Watch out, some numbers don’t matter!'
+          ? 'Now tap the parts that help, and turn them into tiles. Watch out, some numbers don’t matter!'
           : 'Now build two equations, one for each fact in the story. Watch out, some numbers don’t matter!'))
     } else if (/^[xy]$/.test(parts[key].tile)) {
       storySay('You’re close! Which part of the story says what to find?')
@@ -133812,7 +134112,7 @@ body.kids.party[data-look="trucks"] {
   function tapPart (key) {
     const { parts, level, sides } = story
     story.held = undefined
-    if (level === 'Hard') {
+    if (level !== 'Easy') {
       story.making = key
       storySay('How would you write “' + parts[key].words + '” as a tile?')
       bringIntoView('#kids-story-work .story-card')
@@ -133820,24 +134120,27 @@ body.kids.party[data-look="trucks"] {
     }
     story.tiles[key] = parts[key].tile
     sides.tray.push(key)
-    storySay('“' + capital(parts[key].said) + '” is ' + onTile(parts[key].tile) + '. Now drag it to one side of the =.')
+    storySay('“' + capital(parts[key].said) + '” is ' + onTile(parts[key].tile) + dragIt())
     bringIntoView('#kids-story-work .story-card')
   }
 
-  // On Hard, the child says what each part turns into. A wrong one shows up on the scale.
+  // After Easy, the child says what each part turns into. A wrong one shows up on the scale.
   function tileMaker () {
-    const { making, parts } = story
+    const { making, parts, mysteries } = story
     const number = (parts[making].tile.match(/\d+/) || ['1'])[0]
     const by = letter => number === '1' ? letter : number + ' * ' + letter
     const maker = $('<div class="story-maker" role="group" aria-label="Choose a tile"></div>')
-    const choices = [number, by('x'), by('y')]
-    if (number !== '1') choices.push('-' + number)
+    const choices = [number].concat(mysteries.map(one => by(one.letter)))
+    if (number !== '1') {
+      if (mysteries.length === 1) choices.push('x / ' + number)
+      choices.push('-' + number)
+    }
     for (const tile of choices) {
       $('<button type="button" class="story-tile"></button>').text(onTile(tile)).attr('data-story', 'make-' + tile).appendTo(maker).on('click', () => {
         story.making = undefined
         story.tiles[making] = tile
         story.sides.tray.push(making)
-        storySay('“' + capital(parts[making].words) + '” is ' + onTile(tile) + '. Now drag it to one side of the =.')
+        storySay('“' + capital(parts[making].words) + '” is ' + onTile(tile) + dragIt())
         bringIntoView('#kids-story-work .story-card')
       })
     }
@@ -133854,13 +134157,13 @@ body.kids.party[data-look="trucks"] {
     for (const name in sides) sides[name] = sides[name].filter(other => other !== key)
     delete story.tiles[key]
     story.held = undefined
-    story.tilt = 0
+    story.tilt = signTilt()
     storySay('Put “' + parts[key].words + '” back in the story.')
   }
 
   // An equation to fill in. With two, each has its name, and one that balances is locked.
   function equationRow (i, isDone) {
-    const row = $('<div class="story-equation"></div>').append(storySpot('left' + i), '<b class="story-equals">=</b>', storySpot('right' + i))
+    const row = $('<div class="story-equation"></div>').append(storySpot('left' + i), $('<b class="story-equals"></b>').text(story.sign ? pretty(story.picked || '?') : '='), storySpot('right' + i))
     if (story.done.length === 1) return row
     const name = 'Equation ' + (i + 1)
     const box = $('<div class="story-row" role="group"></div>').attr('aria-label', name).append($('<b class="story-row-name"></b>').text((isDone ? '✓ ' : '') + name), row)
@@ -133876,6 +134179,22 @@ body.kids.party[data-look="trucks"] {
     }
     return box
   }
+
+  // More, less, or the same as well? The scale tips the way the sign says.
+  function signPicker () {
+    const picker = $('<div class="story-signs" role="group" aria-label="Choose the sign"></div>')
+    for (const sign in SIGN_WORDS) {
+      $('<button type="button"></button>').append($('<b></b>').text(pretty(sign)), $('<small></small>').text(SIGN_WORDS[sign]))
+        .attr({ 'aria-pressed': String(story.picked === sign), 'data-story': 'sign-' + sign }).appendTo(picker).on('click', () => {
+          story.picked = sign
+          story.tilt = signTilt()
+          storySay('That says the left side is ' + SIGN_WORDS[sign] + ' the right side. Is that the story?')
+        })
+    }
+    return picker
+  }
+
+  const signTilt = () => !story.picked ? 0 : story.picked[0] === '<' ? 5 : -5
 
   // Where a tile can be: waiting in the tray, or on one side of an =
   function storySpot (name) {
@@ -133919,11 +134238,11 @@ body.kids.party[data-look="trucks"] {
     if (name !== 'tray') story.row = row
     sides[from] = sides[from].filter(other => other !== key)
     sides[name].push(key)
-    story.tilt = 0
+    story.tilt = signTilt()
     if (name === 'tray') storySay('Took “' + parts[key].words + '” back.')
-    else if (level === 'Easy' && onScale().length === 3) storySay('That’s every part of the story! Look at the scale. Will it balance?')
+    else if (level === 'Easy' && onScale().length === Object.keys(parts).length) storySay('That’s every part of the story! ' + (story.sign ? 'Now choose the sign that fits.' : 'Look at the scale. Will it balance?'))
     else if (sides.tray.length > 0) storySay('Now put the next tile where it goes.')
-    else storySay(level === 'Easy' || onScale().length < 2 ? 'What else does the story tell us?' : 'Does the story tell us anything else that helps? If not, see if it balances.')
+    else storySay(level === 'Easy' || onScale().length < 2 ? 'What else does the story tell us?' : 'Does the story tell us anything else that helps? If not, ' + (story.sign ? 'choose the sign that fits.' : 'see if it balances.'))
   }
 
   function grabTile (event, key, tile) {
@@ -133965,8 +134284,12 @@ body.kids.party[data-look="trucks"] {
   // Two tiles that say the same are as good as each other, whichever words they came from
   const rightTiles = keys => [...keys].map(key => story.parts[key].tile).sort().join()
   const madeTiles = keys => keys.map(key => story.tiles[key]).sort().join()
-  const saysThat = (equation, { left, right }) => [[left, right], [right, left]].some(([one, others]) =>
-    madeTiles(one) === rightTiles(equation[0]) && madeTiles(others) === rightTiles(equation.slice(1)))
+  const isSplit = (equation, { left, right }) => [[left, right], [right, left]].some(tiles =>
+    halves(equation).every((keys, i) => madeTiles(tiles[i]) === rightTiles(keys)))
+  // the sign is the one from the tiles that go together to the one that's alone
+  const fitsSign = ({ left }) => !story.sign || story.picked ===
+    (madeTiles(left) === rightTiles(halves(story.equations[0])[1]) ? story.sign : TURNED[story.sign])
+  const saysThat = (equation, sides) => isSplit(equation, sides) && fitsSign(sides)
   const notBuilt = () => story.equations.filter(equation => !builtRows().some(sides => saysThat(equation, sides)))
 
   function tryBalance () {
@@ -133974,28 +134297,36 @@ body.kids.party[data-look="trucks"] {
     const { left, right } = rowAt(story.row)
     story.held = undefined
     if (left.length === 0 || right.length === 0) {
-      storySay('The = needs something on both sides. What in the story is the same as something else?')
+      storySay(story.sign
+        ? 'We need something on both sides. What does the story compare?'
+        : 'The = needs something on both sides. What in the story is the same as something else?')
       return
     }
     if (notBuilt().some(equation => saysThat(equation, { left, right }))) {
       done[row] = true
-      story.tilt = 0
+      story.tilt = signTilt()
       if (done.includes(false)) {
         story.row = done.indexOf(false)
         storySay('Equation ' + (row + 1) + ' balances! Now equation ' + (story.row + 1) + (onScale().length > 0 ? '. Will it balance too?' : '. What else does the story tell us?'))
         return
       }
       story.step = 'balanced'
-      storySay(story.equations.length > 1 ? 'It balances! Those two equations tell the whole story.' : 'It balances! That equation tells the whole story.')
+      storySay(story.equations.length > 1 ? 'It balances! Those two equations tell the whole story.' : story.sign ? 'It fits! That tells the whole story.' : 'It balances! That equation tells the whole story.')
       return
     }
-    const [leftWeight, rightWeight] = [weight(left), weight(right)]
-    story.tilt = Math.sign(rightWeight - leftWeight) * 5
+    const quote = key => level === 'Easy'
+      ? '“' + (parts[key].tile === 'x' ? parts[key].said : parts[key].words) + '”'
+      : '“' + parts[key].words + '” (' + onTile(tiles[key]) + ')'
+    const tell = keys => keys.map(quote).join(' and ')
+    if (story.sign) {
+      storySay('Not yet. Your tiles say ' + tell(left) + ' is ' + SIGN_WORDS[story.picked] + ' ' + tell(right) + '. Is that the story?')
+      return
+    }
+    story.tilt = Math.sign(weight(right) - weight(left)) * 5
     if (story.tilt === 0) {
       storySay('That balances, but it doesn’t tell the story yet. Tap Hint if you’re stuck.')
       return
     }
-    const tell = keys => keys.map(key => '“' + (level === 'Hard' ? parts[key].words + '” (' + onTile(tiles[key]) + ')' : (parts[key].tile === 'x' ? parts[key].said : parts[key].words) + '”')).join(' and ')
     storySay((done.length > 1 ? 'Equation ' + (row + 1) : 'It') + ' tips! Your tiles say ' + tell(left) + ' is the same as ' + tell(right) + '. Is that the story?')
   }
 
@@ -134008,7 +134339,7 @@ body.kids.party[data-look="trucks"] {
   // The equations the child built are what they solve
   function solveStory () {
     const Problem = probWorkArea.problem.constructor
-    const equations = builtRows().map(({ left, right }) => new expression.Expression(joinTiles(left) + ' == ' + joinTiles(right)))
+    const equations = builtRows().map(({ left, right }) => new expression.Expression(joinTiles(left) + ' ' + (story.picked || '==') + ' ' + joinTiles(right)))
     story.step = 'solve'
     story.problem = new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', libraryName('Stories', story.level), equations)
     drawStory()
@@ -134023,7 +134354,8 @@ body.kids.party[data-look="trucks"] {
       story.readings = [{ text: story.answer, right: true }].concat(story.wrong.map(text => ({ text, right: false })))
         .sort(() => Math.random() - 0.5)
       const { x, y } = story.values
-      storySay(y === undefined ? 'You found x = ' + x + '! What does the ' + x + ' tell us?' : 'You found x = ' + x + ' and y = ' + y + '! What do they tell us?')
+      if (story.sign) storySay('You found x ' + pretty(story.sign) + ' ' + x + '! What does that tell us?')
+      else storySay(y === undefined ? 'You found x = ' + x + '! What does the ' + x + ' tell us?' : 'You found x = ' + x + ' and y = ' + y + '! What do they tell us?')
       // the last move was down by the buttons, and the question is up by the story
       setTimeout(() => bringIntoView('#kids-story-work'), 900)
     } else if (!solved && ['check', 'fits'].includes(story.step)) {
@@ -134039,12 +134371,27 @@ body.kids.party[data-look="trucks"] {
   }
 
   function storyFits () {
-    const { nums, minus, level, values } = story
+    const { nums, minus, values, sign } = story
     story.step = 'fits'
-    if (level !== 'Easy') {
-      const withNumbers = keys => joinTiles(keys).replace(/[xy]/g, letter => values[letter]).replace(/\*/g, '×').replace(/-/g, '−')
+    const withNumbers = (keys, numbers = values) => joinTiles(keys).replace(/[xy]/g, letter => numbers[letter]).replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−')
+    if (sign) {
+      // try the number at the edge, and the one next to it that has to go the other way
+      const { left, right } = rowAt(0)
+      const [alone, others] = left.length > right.length ? [right, left] : [left, right]
+      const limit = weight(alone)
+      story.tilt = 0 // the number at the edge makes both sides the same
+      const next = values.x + (sign[0] === '<' ? 1 : -1) * (sign[1] ? 1 : -1)
+      const total = x => withNumbers(others, { x }) + ' = ' + math.evaluate(joinTiles(others), { x })
+      const isOk = sign[1] ? '. That works!' : '. That’s the same as ' + limit + ', so it doesn’t work.'
+      storySay('Try ' + values.x + ': ' + total(values.x) + isOk + ' Try ' + next + ': ' + total(next) +
+        (sign[1] ? sign[0] === '<' ? '. That’s too many.' : '. That’s not enough.' : '. That works!') + ' It fits the story!')
+      rainBadges()
+      return
+    }
+    if (!nums) {
       const sums = builtRows().map(({ left, right }) => {
         const [one, others] = left.length > right.length ? [right, left] : [left, right]
+        if (one.length > 1) return withNumbers(left) + ' = ' + withNumbers(right)
         return withNumbers(others) + ' = ' + withNumbers(one)
       })
       storySay(sums.join(', and ') + '. It fits the story!')
@@ -134059,14 +134406,14 @@ body.kids.party[data-look="trucks"] {
   }
 
   function storyHint () {
-    const { step, sides, parts, nums, level, making, telling } = story
+    const { step, sides, parts, nums, making, telling } = story
     if (step === 'mystery') {
       storySay(telling.includes('{!}')
         ? 'Read how the story starts. What does it want to know?'
         : 'Look for the question mark' + (story.mysteries.length > 1 ? 's. Those are the parts' : '. That’s the part') + ' we don’t know.')
     } else if (step === 'balanced') storySay('You built it! Tap ' + (story.equations.length > 1 ? 'Solve Them.' : 'Solve It.'))
     else if (making) storySay(makingHint(making))
-    else if (level !== 'Easy') storySay(longerHint())
+    else if (!nums) storySay(longerHint())
     else {
       const left = ['a', 'b', 'c'].filter(key => !sides.tray.concat(onScale()).includes(key))
       if (left.length > 0) storySay('You haven’t used “' + parts[left[0]].words + '” yet. Tap it in the story!')
@@ -134085,6 +134432,11 @@ body.kids.party[data-look="trucks"] {
     const { words, tile } = story.parts[key]
     if (isExtra(key)) return 'Does “' + words + '” help you find ' + story.mysteries.map(one => one.means).join(' or ') + '? If not, tap Never Mind.'
     const letter = tile.match(/[xy]/)
+    if (story.mysteries.length === 1 && letter) {
+      return 'Remember, ' + meanings()[0] + '. ' + (tile.includes('/')
+        ? 'How much of x does each one get?'
+        : tile === 'x' ? 'Is “' + words + '” a number we know, or the mystery?' : 'Is “' + words + '” all there is, or does it happen x times?')
+    }
     if (letter) return 'Remember, ' + meanings().join(', and ') + '. Which one is “' + words + '” about?'
     return tile[0] === '-' ? 'We know that number. Does it add some, or take some away?' : 'We know that number already, so does it need a letter?'
   }
@@ -134103,7 +134455,7 @@ body.kids.party[data-look="trucks"] {
     // the equation this looks most like, matching tiles that say the same
     const missingFrom = equation => {
       const have = placed.map(key => tiles[key])
-      return [...equation].filter(key => {
+      return halves(equation).join('').split('').filter(key => {
         const at = have.indexOf(parts[key].tile)
         if (at >= 0) have.splice(at, 1)
         return at < 0
@@ -134112,10 +134464,21 @@ body.kids.party[data-look="trucks"] {
     const options = notBuilt().map(equation => ({ equation, missing: missingFrom(equation) }))
       .sort((a, b) => (b.equation.length - b.missing.length) - (a.equation.length - a.missing.length) || a.missing.length - b.missing.length)
     const { equation, missing } = options[0]
-    if (placed.length === 0) return (story.done.length > 1 ? 'Time for equation ' + (story.row + 1) + '. ' : '') + 'Find ' + say(equation[0]) + ' in the story. What is that the same as?'
-    if (placed.length > equation.length - missing.length) return 'You’re mixing two different facts. Each one gets an equation of its own.'
+    const [one, others] = halves(equation)
+    const need = (one + others).length
+    if (placed.length === 0) {
+      return one.length > 1
+        ? 'Two things end up the same in this story. Start with one of them. What does ' + say(one[0]) + ' tell you?'
+        : (story.done.length > 1 ? 'Time for equation ' + (story.row + 1) + '. ' : '') + 'Find ' + say(one) + ' in the story. What ' + (story.sign ? 'do we compare that to?' : 'is that the same as?')
+    }
+    if (placed.length > need - missing.length) return 'You’re mixing two different facts. Each one gets an equation of its own.'
     if (missing.length > 0) return 'There’s more to this one. What does ' + say(missing[0]) + ' tell you?'
-    return 'You have all the right tiles! What is ' + say(equation[0]) + ' the same as? Put that on the other side.'
+    if (story.sign && isSplit(equation, rowAt(0))) {
+      return 'The tiles are right! Now read it out loud with your sign. Can it be more than ' + say(one) + '? Less? Exactly the same?'
+    }
+    return one.length > 1
+      ? 'You have all the right tiles! Which ones belong together with ' + say(one[0]) + '? Put the others on the other side.'
+      : 'You have all the right tiles! What ' + (story.sign ? 'do we compare ' + say(one) + ' to' : 'is ' + say(one) + ' the same as') + '? Put that on the other side.'
   }
 
   // ---------- drawing a story ----------
@@ -134133,6 +134496,7 @@ body.kids.party[data-look="trucks"] {
     balloon: (x, y, r, i) => '<path d="M' + x + ' ' + (y + r * 0.5) + 'v' + r * 0.5 + '"/><ellipse cx="' + x + '" cy="' + (y - r * 0.2) + '" rx="' + r * 0.7 + '" ry="' + r * 0.8 + '" fill="' + storyColors[i % 5] + '"/>',
     paw: (x, y, r) => [[-0.65, -0.1], [0, -0.6], [0.65, -0.1]].map(([dx, dy]) => '<circle cx="' + (x + r * dx) + '" cy="' + (y + r * dy) + '" r="' + r * 0.28 + '" fill="#a8743c"/>').join('') + '<ellipse cx="' + x + '" cy="' + (y + r * 0.45) + '" rx="' + r * 0.6 + '" ry="' + r * 0.45 + '" fill="#a8743c"/>',
     plant: (x, y, r) => '<path d="M' + x + ' ' + (y + r) + 'q' + -r * 1.8 + ' ' + -r + ' 0 ' + -r * 2 + 'q' + r * 1.8 + ' ' + r + ' 0 ' + r * 2 + 'z" fill="#7fbf4d"/><path d="M' + x + ' ' + (y + r) + 'v' + -r + '"/>',
+    block: (x, y, r, i) => '<rect x="' + (x - r * 0.85) + '" y="' + (y - r * 0.85) + '" width="' + r * 1.7 + '" height="' + r * 1.7 + '" rx="2" fill="' + storyColors[i % 5] + '"/>',
     ball: (x, y, r) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff"/><circle cx="' + x + '" cy="' + y + '" r="' + r * 0.35 + '" fill="#17264d"/>',
     fish: (x, y, r) => '<path d="M' + (x + r) + ' ' + y + 'q' + -r * 0.8 + ' ' + -r * 1.4 + ' ' + -r * 1.5 + ' 0l' + -r * 0.5 + ' ' + -r * 0.6 + 'v' + r * 1.2 + 'l' + r * 0.5 + ' ' + -r * 0.6 + 'q' + r * 0.7 + ' ' + r * 1.4 + ' ' + r * 1.5 + ' 0z" fill="#69b7f0"/>'
   }
@@ -134182,10 +134546,21 @@ body.kids.party[data-look="trucks"] {
     return $(svgBox(w, h, drawn, 'story-items')).css({ width: w * 0.95, height: h * 0.95 })
   }
 
+  // x / 4 is one holder with only a 4th of it filled in
+  function sharedHolder (letter, ways) {
+    const holder = HOLDERS[story.holders[letter]]
+    const wide = 64 / ways
+    const cuts = Array.from({ length: ways - 1 }, (none, i) => '<path d="M' + wide * (i + 1) + ' 2v62" stroke-dasharray="4 5"/>').join('')
+    const part = story.step === 'fits' ? story.values[letter] / ways : letter + '/' + ways
+    return $('<span class="story-holders"></span>').html(svgBox(64, 92, '<g opacity=".3">' + holder + '</g>' +
+      '<svg width="' + wide + '" height="68">' + holder + '</svg>' + cuts + '<text x="32" y="88">' + part + '</text>', 'story-holder story-share'))
+  }
+
   // What a tile stands for: 3 · x is three holders with x in each, and −2 is two things gone
   function tilePicture (tile, inside) {
     const letter = (tile.match(/[xy]/) || [])[0]
     const howMany = Number((tile.match(/\d+/) || [1])[0])
+    if (tile.includes('/')) return sharedHolder(letter, howMany)
     return letter ? holders(letter, howMany, inside || (story.step === 'fits' ? story.values[letter] : letter)) : items(howMany, tile[0] === '-')
   }
 
@@ -134304,9 +134679,13 @@ body.kids.party[data-look="trucks"] {
           return
         }
       }
+      // taking away −2x is adding 2x, and that's what it looks like
+      const isMinus = thing[0] === '−'
+      const took = 'Took away ' + thing.replace(/^−/, '') + ' from ' + sides
+      const added = 'Added ' + thing.replace(/^−/, '') + ' to ' + sides
       const what = {
-        '+': 'Took away ' + thing + ' from ' + sides,
-        '-': 'Added ' + thing + ' to ' + sides,
+        '+': isMinus ? added : took,
+        '-': isMinus ? took : added,
         '*': 'Divided ' + sides + ' by ' + thing,
         '/': 'Multiplied ' + sides + ' by ' + thing
       }[op]
