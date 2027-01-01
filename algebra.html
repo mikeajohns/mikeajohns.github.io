@@ -129187,6 +129187,7 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 
 /* ---- stats ---- */
 .kids .kids-stats { width: min(620px, 94vw); max-width: none; max-height: 92vh; overflow-y: auto; padding: 20px; }
+.kids-stats .kids-choices { margin-bottom: 14px; }
 .stats-table { overflow-x: auto; margin-bottom: 12px; }
 .stats-table table { width: 100%; border-collapse: collapse; }
 .stats-table :is(th, td) { padding: 7px 6px; border: 0; text-align: center; white-space: nowrap; }
@@ -129203,6 +129204,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   .kids .kids-stats { padding: 14px 10px; }
   .stats-table :is(th, td) { padding: 5px 2px; font-size: 14px; }
   .stats-table td b { font-size: 19px; }
+  .stats-table b:only-child { font-size: 15px; }
+  .stats-table th[scope="col"] { font-size: 13px; }
   .stats-table small { display: block; font-size: 12px; line-height: 1; }
 }
 
@@ -133306,24 +133309,30 @@ body.kids.party[data-look="trucks"] {
     return dialog
   }
 
-  function openInfo () {
-    const pages = {
-      Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
-      About: $('<p></p>').text(aboutText())
-    }
-    const tabs = $('<div class="kids-choices" role="group" aria-label="Info"></div>')
-    const page = $('<div class="kids-info" tabindex="0"></div>').append(Object.values(pages))
+  // A button for each page, showing one page at a time
+  function tabsFor (title, pages, onShow) {
+    const tabs = $('<div class="kids-choices" role="group"></div>').attr('aria-label', title)
     const show = name => {
       for (const other in pages) pages[other].toggle(other === name)
       tabs.children().each(function () {
         $(this).attr('aria-pressed', String(this.textContent === name))
       })
-      page.scrollTop(0)
+      onShow()
     }
     for (const name in pages) {
       $('<button type="button"></button>').text(name).on('click', () => show(name)).appendTo(tabs)
     }
-    show('Instructions')
+    show(Object.keys(pages)[0])
+    return tabs
+  }
+
+  function openInfo () {
+    const pages = {
+      Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
+      About: $('<p></p>').text(aboutText())
+    }
+    const page = $('<div class="kids-info" tabindex="0"></div>').append(Object.values(pages))
+    const tabs = tabsFor('Info', pages, () => page.scrollTop(0))
     const dialog = openDialog('').attr('aria-label', 'Info')
     dialog.children('p').replaceWith(tabs, page)
     dialog.find('.ok').trigger('focus')
@@ -135244,7 +135253,14 @@ body.kids.party[data-look="trucks"] {
     return { kind: name, level: name === 'My Own' ? '' : level || 'Easy' }
   }
 
-  // Every kind across every level: how many they solved, out of how many they tried
+  // 70 seconds is 1:10
+  function clockTime (milliseconds) {
+    const seconds = Math.max(1, Math.round(milliseconds / 1000))
+    if (seconds >= 3600) return Math.round(seconds / 3600) + ' hr'
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  }
+
+  // Every kind across every level: how many they solved, and how long one takes
   function openStats () {
     const finished = probWorkArea.statisticsLog.results.filter(result => result.finished)
       .map(result => ({ ...result, ...statsPlace(result) }))
@@ -135256,31 +135272,35 @@ body.kids.party[data-look="trucks"] {
     const kinds = Object.keys(LIBRARY)
     for (const { kind } of finished) if (!kinds.includes(kind)) kinds.push(kind)
     const levels = ['Easy', 'Medium', 'Hard'].concat(finished.some(({ level }) => level === 'Challenge') ? 'Challenge' : [])
-    const cell = (tag, fits) => {
-      const tried = finished.filter(fits)
-      const done = tried.filter(result => result.success).length
-      return $(tag).toggleClass('none', tried.length === 0).append(tried.length === 0
-        ? '<span aria-label="None yet">–</span>'
-        : [$('<b></b>').text(done), ' ', $('<small></small>').text('of ' + tried.length)])
-    }
-    const row = (name, fits) => $('<tr></tr>').append($('<th scope="row"></th>').text(name),
-      levels.map(level => cell('<td></td>', result => fits(result) && result.level === level)),
-      cell('<td class="all"></td>', fits))
-    const table = $('<table></table>').append(
-      $('<thead></thead>').append($('<tr></tr>').append('<td></td>', levels.concat('All').map(level => $('<th scope="col"></th>').text(level)))),
-      $('<tbody></tbody>').append(kinds.map(kind => row(kind, result => result.kind === kind))),
-      $('<tfoot></tfoot>').append(row('All', () => true)))
-    dialog.find('p').after($('<div class="stats-table" tabindex="0" role="group" aria-label="Problems you solved"></div>').append(table),
-      '<p class="stats-note">The big number is how many you solved. The small one is how many you tried.</p>')
-
+    const solvedOfTried = results => results.length === 0
+      ? null
+      : [$('<b></b>').text(results.filter(result => result.success).length), ' ', $('<small></small>').text('of ' + results.length)]
     // the one in the middle, so one they left open overnight doesn't change it
-    const times = solved.map(result => result.completionTime).filter(Number.isFinite).sort((a, b) => a - b)
-    if (times.length > 0) {
-      const seconds = Math.round(times[Math.floor(times.length / 2)] / 1000)
-      const minutes = Math.round(seconds / 60)
-      dialog.find('.stats-note').after($('<p></p>').text('One usually takes you about ' +
-        (seconds < 90 ? seconds + (seconds === 1 ? ' second.' : ' seconds.') : minutes + ' minutes.')))
+    const usualTime = results => {
+      const times = results.filter(result => result.success && Number.isFinite(result.completionTime))
+        .map(result => result.completionTime).sort((a, b) => a - b)
+      return times.length === 0 ? null : $('<b></b>').text(clockTime(times[Math.floor((times.length - 1) / 2)]))
     }
+    const page = (title, note, inside) => {
+      const cell = fits => {
+        const shown = inside(finished.filter(fits))
+        return $('<td></td>').toggleClass('none', !shown).append(shown || '<span aria-label="None yet">–</span>')
+      }
+      const row = (name, fits) => $('<tr></tr>').append($('<th scope="row"></th>').text(name),
+        levels.map(level => cell(result => fits(result) && result.level === level)), cell(fits))
+      const table = $('<table></table>').append(
+        $('<thead></thead>').append($('<tr></tr>').append('<td></td>', levels.concat('All').map(level => $('<th scope="col"></th>').text(level)))),
+        $('<tbody></tbody>').append(kinds.map(kind => row(kind, result => result.kind === kind))),
+        $('<tfoot></tfoot>').append(row('All', () => true)))
+      return $('<section></section>').append(
+        $('<div class="stats-table" tabindex="0" role="group"></div>').attr('aria-label', title).append(table),
+        $('<p class="stats-note"></p>').text(note))
+    }
+    const pages = {
+      Solved: page('Problems you solved', 'The big number is how many you solved. The small one is how many you tried.', solvedOfTried),
+      Times: page('How long one takes you', 'How long it usually takes you to solve one. 1:10 is 1 minute and 10 seconds.', usualTime)
+    }
+    dialog.find('p').first().after(tabsFor('Stats', pages, () => dialog.scrollTop(0)), Object.values(pages))
   }
 
   // A random problem of this kind and level, with no repeats until all of them have had a turn
