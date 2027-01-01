@@ -129228,6 +129228,13 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids-info ul { margin: 0; padding-left: 22px; }
 .kids-info li { margin-bottom: 10px; }
 
+/* ---- the cookie notice: in view until OK, and under everything else once scrolled to the end ---- */
+#kids-notice { position: sticky; bottom: 10px; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px; margin: 24px auto 0; max-width: 900px; box-sizing: border-box; padding: 12px 16px; border: 3px solid var(--slot-line); border-radius: 18px; background: var(--board); color: var(--ink); }
+#kids-notice p { flex: 1 1 260px; margin: 0; font-size: 16px; line-height: 1.3; }
+#kids-notice div { display: flex; gap: 10px; }
+.kids #kids-notice button { font-size: 16px; padding: 8px 14px; background: var(--slot); color: var(--ink); box-shadow: inset 0 0 0 2px var(--slot-line); }
+.kids #kids-notice .ok { background: var(--button); color: var(--button-ink); box-shadow: 0 3px 0 var(--button-edge); }
+
 /* ---- stats ---- */
 .kids .kids-stats { width: min(620px, 94vw); max-width: none; max-height: 92vh; overflow-y: auto; padding: 20px; }
 .kids-stats .kids-choices { margin-bottom: 14px; }
@@ -131182,7 +131189,7 @@ body.kids.party[data-look="trucks"] {
     'We count visits, how many devices use it, which problems get solved or given up on, and roughly how long they take, like “2 to 5 min”.',
     'We never collect names, the problems your child types in, or anything that could follow a child from one visit to the next. There are no ads and no cookies.',
     'The counts go to GoatCounter, a small counting service. As with any website, it can see the internet address a visit comes from. It uses that to work out the country and to avoid counting a visit twice, and doesn’t save it.',
-    'Stats, themes and hint settings stay on this device.'
+    'Stats, themes, settings and the last day a device was counted are saved on that device only.'
   ]
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
@@ -133377,7 +133384,7 @@ body.kids.party[data-look="trucks"] {
     return tabs
   }
 
-  function openInfo () {
+  function openInfo (startPage) {
     const pages = {
       Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
       About: $('<p></p>').text(aboutText()),
@@ -133387,7 +133394,22 @@ body.kids.party[data-look="trucks"] {
     const tabs = tabsFor('Info', pages, () => page.scrollTop(0))
     const dialog = openDialog('').attr('aria-label', 'Info')
     dialog.children('p').replaceWith(tabs, page)
+    if (startPage in pages) tabs.children().filter((i, tab) => tab.textContent === startPage).trigger('click')
     dialog.find('.ok').trigger('focus')
+  }
+
+  // What most sites use a cookie notice for. It stays until they say OK.
+  function showNotice () {
+    if (remember('ALGEBRA_NOTICE_OK') === 'on') return
+    const notice = $('<section id="kids-notice" aria-label="Cookies and privacy"><p></p><div></div></section>')
+    notice.find('p').text('No cookies here! This site saves your stats and settings on this device, and counts how it gets used.')
+    notice.find('div').append(
+      $('<button type="button" class="ok">OK</button>').on('click', () => {
+        remember('ALGEBRA_NOTICE_OK', 'on')
+        notice.remove()
+      }),
+      $('<button type="button">Tell Me More</button>').on('click', () => openInfo('Privacy')))
+    notice.appendTo('body')
   }
 
   // The bundle only gives out its About text by showing it in an alert
@@ -135620,6 +135642,7 @@ body.kids.party[data-look="trucks"] {
     startFromLibrary(FIRST_KIND, 'Easy')
     watchForIdle()
     countVisit()
+    showNotice()
     window.addEventListener('pagehide', countGaveUp)
     keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
     if (keepHints) setParty(true)
