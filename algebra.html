@@ -129023,8 +129023,7 @@ body.kids {
 .frost-chip { width: 22px; height: 22px; border-radius: 6px; border: 3px dashed #4ba3c7; background: #e3f6ff; box-sizing: border-box; }
 #kids-bubble { min-height: 30px; width: fit-content; margin: 6px auto 12px; font-size: 21px; font-weight: 600; text-align: center; opacity: 0; }
 #kids-bubble:not(.showing) { transition: opacity .2s; }
-/* above the falling hats, so the last move can still be read */
-#kids-bubble.showing { position: relative; z-index: 41; opacity: 1; padding: 0 12px; border-radius: 10px; background: #fff0b8; color: #17264d; box-shadow: 0 0 0 4px #fff0b8, 0 0 0 6px var(--accent-edge); animation: nudge .45s ease-out; }
+#kids-bubble.showing { opacity: 1; padding: 0 12px; border-radius: 10px; background: #fff0b8; color: #17264d; box-shadow: 0 0 0 4px #fff0b8, 0 0 0 6px var(--accent-edge); animation: nudge .45s ease-out; }
 @keyframes nudge { 0% { transform: scale(.88); } 55% { transform: scale(1.07); } 100% { transform: none; } }
 #kids-solved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -129177,7 +129176,8 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
   from { transform: rotate(var(--turn)) translateX(0) scale(1.4); }
   to { transform: rotate(var(--turn)) translateX(80px) scale(0); }
 }
-.hat-party { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+/* over everything, but taps go right through */
+.hat-party { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
 .kids .hat-party .hat { position: absolute; top: -50px; width: 52px; height: 39px; animation: fall 2.8s ease-in both; }
 @keyframes fall { to { transform: translateY(110vh) rotate(var(--spin)); } }
 /* "Solved!" sits faintly over the equation; #kids-solved says it to screen readers */
@@ -129423,7 +129423,7 @@ body.kids.party[data-look="trucks"] {
 
 /* ---- a number line for a solved inequality: kids.js ---- */
 .kids .no-plus { visibility: hidden; }
-.kids .line-cell { order: 1; display: block; position: relative; z-index: 41; padding: 18px 14px 16px; border-radius: 24px; background: #fff; box-shadow: 0 6px 0 var(--line); color: #17264d; --go: #0f8a43; }
+.kids .line-cell { order: 1; display: block; position: relative; z-index: 0; padding: 18px 14px 16px; border-radius: 24px; background: #fff; box-shadow: 0 6px 0 var(--line); color: #17264d; --go: #0f8a43; }
 .line-words { min-height: 2.7em; max-width: 640px; margin: 0 auto 6px; font-size: 20px; font-weight: 600; line-height: 1.35; text-align: center; }
 .line { position: relative; height: 104px; max-width: 860px; margin: 0 auto; }
 .line-axis { position: absolute; left: 0; right: 0; top: 38px; height: 4px; border-radius: 2px; background: #17264d; }
@@ -129483,7 +129483,7 @@ body.kids.party[data-look="trucks"] {
 .graph-spot.guess circle { stroke-dasharray: 5 4; }
 .graph-spot.answer circle { fill: #ffd95a; r: 11px; }
 .graph-spot text { font-size: 21px; fill: #17264d; stroke: #fff; stroke-width: 6px; paint-order: stroke; }
-#kids-graph { order: 1; position: relative; z-index: 41; }
+#kids-graph { order: 1; position: relative; }
 #kids-graph .graph-body { padding: 16px; border-radius: 24px; background: #fff; color: #17264d; box-shadow: 0 6px 0 var(--line); }
 #kids-graph svg { cursor: crosshair; touch-action: manipulation; }
 #kids-graph svg:focus-visible { outline: 4px solid #1d5fd1; outline-offset: 2px; }
@@ -129590,7 +129590,7 @@ body.kids.party[data-look="trucks"] {
 .story-building #kids-tabs { display: none !important; } /* shown with an inline style */
 .story-building :is(#problem-working-area, #kids-solved), .story-building #kids-bubble, .story-building #kids-legend { display: none; }
 #kids-story, .story-card { box-sizing: border-box; border-radius: 24px; background: #fff; color: #17264d; box-shadow: 0 6px 0 var(--line); }
-#kids-story, #kids-story-work { position: relative; z-index: 41; } /* over the falling badges */
+#kids-story, #kids-story-work { position: relative; }
 #kids-story { max-width: 820px; margin: 14px auto; padding: 14px 20px; }
 #kids-story p { margin: 0; font-size: 21px; line-height: 2.4; }
 .kids .story-part { display: inline-block; min-height: 0; margin: 0; padding: 7px 10px; border-radius: 12px; font-weight: 600; font-size: inherit; line-height: 1.2; text-align: left; vertical-align: middle; background: #dfe4ea; box-shadow: inset 0 0 0 2px #6f86a3; color: #17264d; }
@@ -132444,10 +132444,16 @@ body.kids.party[data-look="trucks"] {
       '<g class="graph-axes"><path d="M0 ' + zeroY + 'H' + GRAPH_SIZE + 'm-9 -6 9 6 -9 6M' + zeroX + ' ' + GRAPH_SIZE + 'V0m-6 9 6 -9 6 9"/></g>'
   }
 
+  // Where the names go: the numbers stay on the paper, even if x = 0 doesn't
+  function axisNames (view) {
+    const [x, y] = onGraph(view, { x: 0, y: 0 })
+    return [Math.max(38, Math.min(GRAPH_SIZE, x)), y]
+  }
+
   function graphNames (view, letters) {
     const { step, left, span, stepY, bottom, spanY } = view
-    const [trueX, zeroY] = onGraph(view, { x: 0, y: 0 })
-    const zeroX = Math.max(38, Math.min(GRAPH_SIZE, trueX)) // the numbers stay on, even if x = 0 doesn't
+    const [trueX] = onGraph(view, { x: 0, y: 0 })
+    const [zeroX, zeroY] = axisNames(view)
     const every = Math.max(Math.abs(left), Math.abs(left + span), Math.abs(bottom), Math.abs(bottom + spanY)) >= 20 ? 2 : 1
     let names = ''
     for (let i = 1; i < GRAPH_CELLS; i++) {
@@ -132479,13 +132485,20 @@ body.kids.party[data-look="trucks"] {
   function graphLines (view, letters, lines) {
     let taken = null
     let tagged = ''
+    const distance = (one, two) => Math.hypot(one[0] - two[0], one[1] - two[1])
+    const [zeroX, zeroY] = axisNames(view)
+    const letterSpots = [[GRAPH_SIZE - 10, zeroY - 18], [zeroX + 14, 10]] // the middle of each one
+    const onNumbers = ([x, y]) => (y > zeroY - 8 && y < zeroY + 32) || (x > zeroX - 46 && x < zeroX + 8)
     const drawn = lines.map((line, i) => {
       const ends = line && lineEnds(view, line)
       if (!ends) return ''
       const long = Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1])
-      const tags = ends.map((end, n) => end.map((at, k) => at + (ends[1 - n][k] - at) * Math.min(0.4, 20 / long)))
-      const far = tag => taken ? Math.hypot(tag[0] - taken[0], tag[1] - taken[1]) : tag[0] - tag[1]
-      const [x, y] = taken = far(tags[0]) >= far(tags[1]) ? tags[0] : tags[1]
+      const tagsAt = inward => ends.map((end, n) => end.map((at, k) => at + (ends[1 - n][k] - at) * Math.min(0.4, inward / long)))
+      const far = tag => taken ? distance(tag, taken) : tag[0] - tag[1]
+      // as near an end as it can be without hiding a letter, a number or the other tag
+      const places = [20, 35, 50, 65, 80, 95].flatMap(inward => tagsAt(inward).sort((one, two) => far(two) - far(one)))
+      const clear = places.filter(tag => letterSpots.every(at => distance(tag, at) > 27) && (!taken || distance(tag, taken) > 30))
+      const [x, y] = taken = clear.find(tag => !onNumbers(tag)) || clear[0] || places[0]
       const group = '<g class="graph-line line-' + (i + 1) + '">'
       tagged += group + '<circle cx="' + x + '" cy="' + y + '" r="13"/><text x="' + x + '" y="' + (y + 6) + '">' + (i + 1) + '</text></g>'
       return group + '<path d="M' + ends[0].join(' ') + 'L' + ends[1].join(' ') + '"/></g>'
