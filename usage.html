@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- The key may only ever go to GoatCounter -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://algebra.goatcounter.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Algebra usage</title>
+<link rel="icon" href="icon.svg">
+<style>
+:root { --sky: #cdeaf8; --board: #fff; --ink: #17264d; --soft: #4a5a80; --line: #9cc9de; --stripe: #eef7fd; --button: #2366b8; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 16px 60px; background: var(--sky); color: var(--ink); font: 17px/1.4 system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 14px; font-size: 28px; }
+h2 { margin: 0 0 4px; font-size: 21px; }
+section { margin-bottom: 18px; padding: 18px; border-radius: 18px; background: var(--board); }
+p { margin: 0 0 12px; }
+.note { color: var(--soft); font-size: 15px; }
+[hidden] { display: none !important; }
+button, select, input { padding: 9px 14px; border: 2px solid var(--button); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
+button { font-weight: 700; cursor: pointer; }
+button.main { background: var(--button); color: #fff; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+#bar, .key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.key input { flex: 1 1 220px; min-width: 0; }
+ol { padding-left: 22px; }
+#totals { display: flex; flex-wrap: wrap; gap: 8px 36px; }
+#totals b { display: block; font-size: 30px; line-height: 1.1; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 8px; text-align: center; }
+th:first-child, td:first-child { text-align: left; }
+thead th { border-bottom: 2px solid var(--line); }
+tr { background: var(--board); }
+tbody tr:nth-child(odd) { background: var(--stripe); }
+td b, td small { display: block; white-space: nowrap; }
+td small { color: var(--soft); font-size: 14px; }
+.none { color: var(--soft); }
+#problem { border: 3px solid #b3261e; }
+@media (max-width: 520px) { th, td { padding: 7px 4px; font-size: 15px; } td b, td small { white-space: normal; } td small { font-size: 12px; line-height: 1.2; } #usual :is(th, td), #spread :is(th, td) { font-size: 13px; padding: 7px 2px; } #usual th:first-child, #spread th:first-child { position: sticky; left: 0; background: inherit; } section { padding: 14px 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Algebra usage</h1>
+  <noscript><section>This page needs JavaScript.</section></noscript>
+
+  <section id="problem" role="alert" hidden></section>
+
+  <section id="ask" hidden>
+    <h2>Connect to your counts</h2>
+    <p>This page needs a key from GoatCounter. You only do this once on each device.</p>
+    <ol>
+      <li>Sign in at <a href="https://algebra.goatcounter.com/" target="_blank" rel="noopener">algebra.goatcounter.com</a>.</li>
+      <li>Open the menu with your name at the top, then <b>API</b>.</li>
+      <li>Make a new key with only <b>Read statistics</b> ticked, and copy it.</li>
+      <li>Paste it here.</li>
+    </ol>
+    <div class="key">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" aria-label="GoatCounter key" placeholder="Paste the key">
+      <button id="save" class="main" type="button">Show My Counts</button>
+    </div>
+    <p class="note">The key is saved in this browser only, and is sent only to GoatCounter. Don’t do this on a device other people use.</p>
+  </section>
+
+  <div id="bar" hidden>
+    <label>Show <select id="range">
+      <option value="7">the last 7 days</option>
+      <option value="30" selected>the last 30 days</option>
+      <option value="90">the last 90 days</option>
+      <option value="">everything</option>
+    </select></label>
+    <button id="reload" type="button">Reload</button>
+    <button id="forget" type="button">Forget My Key</button>
+    <span id="status" role="status"></span>
+  </div>
+
+  <div id="counts" hidden>
+    <section><div id="totals"></div></section>
+    <section>
+      <h2>Usual time to solve</h2>
+      <p class="note">The time in bold is where the middle solve falls: half were faster, half slower.</p>
+      <div class="wide" id="usual" tabindex="0" role="group" aria-label="Usual time to solve"></div>
+    </section>
+    <section>
+      <h2>How the times spread out</h2>
+      <p class="note">How many solves took each length of time.</p>
+      <div class="wide" id="spread" tabindex="0" role="group" aria-label="How the times spread out"></div>
+    </section>
+    <section>
+      <h2>Slowest problems</h2>
+      <p class="note">Library problems that took 5 minutes or more, most often first.</p>
+      <div class="wide" id="slow" tabindex="0" role="group" aria-label="Slowest problems"></div>
+    </section>
+    <section>
+      <h2>Given up on most</h2>
+      <p class="note">Started, but not solved.</p>
+      <div class="wide" id="quit" tabindex="0" role="group" aria-label="Given up on most"></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict'
+  // The names of the rows come from kids.js: see countEvent there
+  const SITE = 'https://algebra.goatcounter.com/api/v0/stats/hits'
+  const FIRST_DAY = '2027-01-01T00:00:00Z' // counting started
+  const RANGES = ['under 1 min', '1 to 2 min', '2 to 5 min', '5 to 10 min', 'over 10 min']
+  const LEVELS = ['Easy', 'Medium', 'Hard', 'Challenge']
+  const KINDS = ['One Step', 'Two Steps', 'Like Terms', 'Both Sides', 'Parentheses', 'Fractions', 'Negatives', 'Squares',
+    'Inequalities', 'In Between', 'Two Equations', 'Tricky', 'Stories', 'Random Equation', 'Random System', 'My Own']
+  const KEY = 'ALGEBRA_USAGE_KEY'
+  const $ = id => document.getElementById(id)
+
+  let memory = '' // for when storage is blocked
+  const savedKey = () => { try { return localStorage.getItem(KEY) || memory } catch (e) { return memory } }
+  function saveKey (key) {
+    memory = key
+    try { key ? localStorage.setItem(KEY, key) : localStorage.removeItem(KEY) } catch (e) { /* kept until the page closes */ }
+  }
+
+  // Always as text, never as HTML: anyone can send GoatCounter a made-up row
+  function make (tag, inside, className) {
+    const element = document.createElement(tag)
+    if (className) element.className = className
+    element.append(...[].concat(inside === undefined ? [] : inside))
+    return element
+  }
+
+  function table (heads, rows) {
+    const head = make('tr', heads.map(text => { const th = make('th', text); th.scope = 'col'; return th }))
+    return make('table', [make('thead', head), make('tbody', rows.map(([name, ...cells]) => {
+      const th = make('th', name)
+      th.scope = 'row'
+      return make('tr', [th, ...cells])
+    }))])
+  }
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+  async function getPage (key, start, seen) {
+    const query = new URLSearchParams({ limit: 100, start })
+    if (seen.length > 0) query.set('exclude_paths', seen.join(','))
+    for (let tries = 0; ; tries++) {
+      let answer
+      try {
+        answer = await fetch(SITE + '?' + query, { headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' } })
+      } catch (e) {
+        throw new Error('GoatCounter couldn’t be reached. Check the internet connection, and turn off any ad blocker for this page.')
+      }
+      if (answer.status === 429 && tries < 5) {
+        await wait(1100)
+        continue
+      }
+      if (answer.status === 401) throw Object.assign(new Error('GoatCounter doesn’t know that key. Check that all of it was copied.'), { badKey: true })
+      if (answer.status === 403) throw Object.assign(new Error('That key isn’t allowed to read the counts. Make one with “Read statistics” ticked.'), { badKey: true })
+      if (!answer.ok) throw new Error('GoatCounter had a problem (' + answer.status + '). Try again in a minute.')
+      return answer.json()
+    }
+  }
+
+  async function getAll (key, start, isCurrent) {
+    const hits = []
+    for (let more = true; more && isCurrent();) {
+      if (hits.length > 0) await wait(300) // GoatCounter allows 4 a second
+      const page = await getPage(key, start, hits.map(hit => hit.path_id))
+      const found = page.hits || []
+      hits.push(...found)
+      more = page.more && found.length > 0
+    }
+    return hits
+  }
+
+  function sortOut (hits) {
+    const counts = { visits: 0, newDevices: 0, deviceDays: 0, kinds: new Map(), slow: [], quit: new Map() }
+    const placeFor = (kind, level) => {
+      const name = kind + '|' + (level || '')
+      if (!counts.kinds.has(name)) counts.kinds.set(name, { kind, level: level || '', times: RANGES.map(() => 0), quit: 0 })
+      return counts.kinds.get(name)
+    }
+    for (const { path, count, event } of hits) {
+      if (!count) continue
+      if (!event) {
+        if (path === '/algebra.html') counts.visits += count
+        continue
+      }
+      if (path === 'devices: new') counts.newDevices += count
+      if (path === 'devices: used today') counts.deviceDays += count
+      const row = /^(solved|slow|gave up): (.+?)(?: \((Easy|Medium|Hard|Challenge)\))?(?: - (.+?))?( \(writing the equation\))?$/.exec(path)
+      if (!row) continue
+      const [, what, kind, level, rest, writing] = row
+      if (what === 'solved' && RANGES.includes(rest)) placeFor(kind, level).times[RANGES.indexOf(rest)] += count
+      if (what === 'slow' && rest) counts.slow.push({ kind, level, problem: rest, count })
+      if (what === 'gave up') {
+        placeFor(kind, level).quit += count
+        // a story can be given up on at either step, and is listed once
+        const name = [kind, level, rest].join('|')
+        const entry = counts.quit.get(name) || { kind, level, problem: rest, count: 0, writing: 0 }
+        entry.count += count
+        if (writing) entry.writing += count
+        counts.quit.set(name, entry)
+      }
+    }
+    return counts
+  }
+
+  const sum = numbers => numbers.reduce((a, b) => a + b, 0)
+  const addUp = places => ({ times: RANGES.map((range, i) => sum(places.map(place => place.times[i]))), quit: sum(places.map(place => place.quit)) })
+
+  function usualRange (times) {
+    const middle = Math.ceil(sum(times) / 2)
+    let passed = 0
+    return RANGES[times.findIndex(count => (passed += count) >= middle)]
+  }
+
+  function usualCell ({ times, quit }) {
+    const solved = sum(times)
+    if (solved + quit === 0) return make('td', '–', 'none')
+    const parts = solved > 0 ? [make('b', usualRange(times)), make('small', solved + ' solved')] : [make('b', 'none solved')]
+    if (quit > 0) parts.push(make('small', quit + ' gave up'))
+    return make('td', parts)
+  }
+
+  const nobodyYet = text => make('p', text, 'note')
+  const inOrder = (order, name) => order.includes(name) ? order.indexOf(name) : order.length
+  const byCount = (a, b) => b.count - a.count
+
+  function show (counts) {
+    const places = [...counts.kinds.values()].sort((a, b) => inOrder(KINDS, a.kind) - inOrder(KINDS, b.kind) ||
+      a.kind.localeCompare(b.kind) || inOrder(LEVELS, a.level) - inOrder(LEVELS, b.level))
+    const all = addUp(places)
+    $('totals').replaceChildren(...[['visits', counts.visits], ['new devices', counts.newDevices],
+      ['device days', counts.deviceDays], ['problems solved', sum(all.times)], ['gave up', all.quit]]
+      .map(([name, count]) => make('div', [make('b', count.toLocaleString()), name])))
+    $('totals').append(make('p', 'A device day is one device used on one day, so a tablet used Monday and Tuesday adds 2.', 'note'))
+
+    const kinds = [...new Set(places.map(place => place.kind))]
+    const levels = LEVELS.filter(level => level !== 'Challenge' || places.some(place => place.level === level))
+    const usualRow = (name, mine) => [name, ...levels.map(level => usualCell(addUp(mine.filter(place => place.level === level)))), usualCell(addUp(mine))]
+    $('usual').replaceChildren(places.length === 0
+      ? nobodyYet('Nothing solved yet.')
+      : table(['', ...levels, 'All'], [...kinds.map(kind => usualRow(kind, places.filter(place => place.kind === kind))), usualRow('All', places)]))
+
+    const withTimes = places.filter(place => sum(place.times) > 0)
+    $('spread').replaceChildren(withTimes.length === 0
+      ? nobodyYet('Nothing solved yet.')
+      : table(['', ...RANGES], withTimes.map(({ kind, level, times }) => [level ? kind + ' (' + level + ')' : kind,
+        ...times.map(count => make('td', count ? String(count) : '–', count ? '' : 'none'))])))
+
+    const kindOf = ({ kind, level }) => make('td', level ? kind + ' (' + level + ')' : kind)
+    $('slow').replaceChildren(counts.slow.length === 0
+      ? nobodyYet('None yet.')
+      : table(['Problem', 'Kind', 'How Often'], counts.slow.sort(byCount).slice(0, 15).map(entry => [entry.problem, kindOf(entry), make('td', String(entry.count))])))
+    $('quit').replaceChildren(counts.quit.size === 0
+      ? nobodyYet('None yet.')
+      : table(['Problem', 'Kind', 'How Often'], [...counts.quit.values()].sort(byCount).slice(0, 15).map(entry => [entry.problem || 'Not recorded', kindOf(entry),
+        make('td', [String(entry.count), ...(entry.writing ? [make('small', entry.writing + ' while writing the equation')] : [])])])))
+  }
+
+  function complain (text) {
+    $('problem').textContent = text
+    $('problem').hidden = !text
+  }
+
+  function askForKey () {
+    $('ask').hidden = false
+    $('bar').hidden = $('counts').hidden = true
+  }
+
+  let latest = 0
+  async function load () {
+    const turn = ++latest // a newer request wins over an older one still on its way
+    const isCurrent = () => turn === latest
+    const key = savedKey()
+    complain('')
+    if (!key) return askForKey()
+    $('ask').hidden = true
+    $('bar').hidden = false
+    $('status').textContent = 'Loading…'
+    const days = Number($('range').value)
+    const from = new Date()
+    from.setHours(0, 0, 0, 0)
+    from.setDate(from.getDate() - days + 1)
+    try {
+      const hits = await getAll(key, days ? from.toISOString() : FIRST_DAY, isCurrent)
+      if (!isCurrent()) return
+      show(sortOut(hits))
+      $('counts').hidden = false
+      $('status').textContent = ''
+    } catch (error) {
+      if (!isCurrent()) return
+      $('status').textContent = ''
+      $('counts').hidden = true
+      if (error.badKey) {
+        saveKey('')
+        askForKey()
+      }
+      complain(error.message)
+    }
+  }
+
+  function useKey () {
+    const key = $('key').value.trim()
+    if (!key) return complain('Paste the key first.')
+    if (!/^[\x21-\x7e]+$/.test(key)) return complain('That doesn’t look like a key. It should be one long run of letters and numbers.')
+    $('key').value = ''
+    saveKey(key)
+    load()
+  }
+
+  $('save').addEventListener('click', useKey)
+  $('key').addEventListener('keydown', event => { if (event.key === 'Enter') useKey() })
+  $('range').addEventListener('change', load)
+  $('reload').addEventListener('click', load)
+  $('forget').addEventListener('click', () => {
+    saveKey('')
+    load()
+  })
+  load()
+})()
+</script>
+</body>
+</html>
