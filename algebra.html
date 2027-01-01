@@ -129639,7 +129639,12 @@ body.kids.party[data-look="trucks"] {
 .story-maker { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .kids .story-maker .story-tile { cursor: pointer; border-color: #2466b8; }
 .kids .story-back, .kids.party .story-back { display: block; margin: 12px auto; background: #fff; box-shadow: inset 0 0 0 2px #2466b8; color: #17264d; }
-.story-built { margin: 0 0 14px; text-align: center; color: #1d6b38; font: 600 22px 'STIX Two Text', 'Times New Roman', serif; }
+.story-row { margin: 0 0 10px; padding: 6px 8px 10px; border-radius: 18px; box-shadow: inset 0 0 0 2px #dfe4ea; }
+.story-row.on-scale { box-shadow: inset 0 0 0 3px #2466b8; }
+.story-row.done { background: #e4f5e9; box-shadow: none; }
+.story-row.done .story-spot { min-height: 0; border-color: transparent; background: none; }
+.story-row-name { display: block; margin-bottom: 4px; text-align: center; font-size: 16px; }
+.story-row.done .story-row-name { color: #1d6b38; }
 .story-x + .story-x { margin-top: 2px; }
 #kids-story.over { background: #b5dbff; }
 
@@ -133632,8 +133637,10 @@ body.kids.party[data-look="trucks"] {
       found: [], // the mysteries tapped so far
       telling: pickTelling(made.tellings),
       tiles: {}, // what each part was turned into
-      sides: { tray: [], left: [], right: [] },
-      built: [], // equations that balance: { left, right }, lists of parts
+      // where each tile is: waiting in the tray, or on a side of one of the equations
+      sides: { tray: [], left0: [], right0: [], ...(made.y ? { left1: [], right1: [] } : {}) },
+      row: 0, // the equation that was touched last, which is the one on the scale
+      done: made.y ? [false, false] : [false],
       step: 'mystery',
       tilt: 0,
       note: mysteries.length > 1 ? 'There are two things we don’t know. Tap them in the story!' : 'What don’t we know? Tap it in the story!'
@@ -133660,14 +133667,17 @@ body.kids.party[data-look="trucks"] {
     $('body').removeClass('story-building')
   }
 
-  const onScale = () => story.sides.left.concat(story.sides.right)
-  const inBuilt = () => story.built.flatMap(({ left, right }) => left.concat(right))
+  const rowAt = i => ({ left: story.sides['left' + i], right: story.sides['right' + i] })
+  const onScale = (i = story.row) => rowAt(i).left.concat(rowAt(i).right)
+  const builtRows = () => story.done.map((isDone, i) => isDone && rowAt(i)).filter(Boolean)
+  const eachRow = makeRow => story.done.map((isDone, i) => makeRow(i, isDone))
 
   function drawStory () {
     const { step, sides, making, level, mysteries } = story
     const focused = document.activeElement && document.activeElement.dataset.story
     $('body').toggleClass('story-building', isBuilding())
-    const used = inBuilt().concat(sides.tray, onScale(), making || [])
+    const isPair = story.done.length > 1
+    const used = Object.values(sides).flat().concat(making || [])
 
     // The answer takes the question's place, if that leaves a story that still reads right
     const answerLast = story.telling.includes('{!}') || mysteries.length > 1
@@ -133709,23 +133719,19 @@ body.kids.party[data-look="trucks"] {
     }
     if (step === 'build' || step === 'balanced') {
       const card = $('<div class="story-card"></div>').appendTo(work)
-      if (story.equations.length > 1) {
-        const earlier = story.built.slice(0, 1).filter(equation => step === 'build' || equation !== story.built[1])
-        for (const equation of earlier) $('<p class="story-built"></p>').text('✓ ' + writeSide(equation.left) + ' = ' + writeSide(equation.right)).appendTo(card)
-      }
       if (step === 'build') card.append(making ? tileMaker() : storySpot('tray'))
-      card.append($('<div class="story-equation"></div>').append(storySpot('left'), '<b class="story-equals">=</b>', storySpot('right')))
+      card.append(eachRow(equationRow))
       if (step === 'build' && story.held && level !== 'Easy') {
         $('<button type="button" class="story-back" data-story="back">Put It Back</button>').on('click', () => putBack(story.held)).appendTo(card)
       }
       card.append(meaningLines())
     }
-    if (step === 'fits') work.append(story.built.map(sides => scale(sides)))
+    if (step === 'fits') work.append(builtRows().map(scale))
     else if (step === 'check') {
-      if (story.built.length === 1) work.append(scale(story.built[0])) // two would push the choices off a phone
-    } else if (step !== 'mystery') work.append(scale(sides))
+      if (!isPair) work.append(scale(rowAt(0))) // two would push the choices off a phone
+    } else if (step !== 'mystery' && !(isPair && onScale().length === 0)) work.append(scale(rowAt(story.row), isPair && 'Equation ' + (story.row + 1)))
     if (step === 'build' && !making && sides.tray.length === 0 && (level === 'Easy' ? used.length === 3 : onScale().length > 1)) {
-      $('<button type="button" class="story-go" data-story="go">Does it balance?</button>').on('click', () => {
+      $('<button type="button" class="story-go" data-story="go"></button>').text(isPair ? 'Does equation ' + (story.row + 1) + ' balance?' : 'Does it balance?').on('click', () => {
         tryBalance()
         bringIntoView('#kids-story-work')
       }).appendTo(work)
@@ -133765,7 +133771,7 @@ body.kids.party[data-look="trucks"] {
         ? 'Now tap the other parts of the story to turn them into tiles.'
         : level === 'Medium'
           ? 'Now tap the parts that help, to turn them into tiles. Watch out, some numbers don’t matter!'
-          : 'Two mysteries need two equations. Build one at a time, and watch out for numbers that don’t matter!'))
+          : 'Now build two equations, one for each fact in the story. Watch out, some numbers don’t matter!'))
     } else if (/^[xy]$/.test(parts[key].tile)) {
       storySay('You’re close! Which part of the story says what to find?')
     } else {
@@ -133808,6 +133814,7 @@ body.kids.party[data-look="trucks"] {
         story.tiles[making] = tile
         story.sides.tray.push(making)
         storySay('“' + capital(parts[making].words) + '” is ' + onTile(tile) + '. Now drag it to one side of the =.')
+        bringIntoView('#kids-story-work .story-card')
       })
     }
     return maker.add($('<button type="button" class="story-back" data-story="back">Never Mind</button>').on('click', () => {
@@ -133818,6 +133825,8 @@ body.kids.party[data-look="trucks"] {
 
   function putBack (key) {
     const { sides, parts } = story
+    const at = Object.keys(sides).find(name => sides[name].includes(key))
+    if (at !== 'tray') story.row = Number(at.slice(-1))
     for (const name in sides) sides[name] = sides[name].filter(other => other !== key)
     delete story.tiles[key]
     story.held = undefined
@@ -133825,21 +133834,41 @@ body.kids.party[data-look="trucks"] {
     storySay('Put “' + parts[key].words + '” back in the story.')
   }
 
-  // Where a tile can be: waiting in the tray, or on one side of the =
+  // An equation to fill in. With two, each has its name, and one that balances is locked.
+  function equationRow (i, isDone) {
+    const row = $('<div class="story-equation"></div>').append(storySpot('left' + i), '<b class="story-equals">=</b>', storySpot('right' + i))
+    if (story.done.length === 1) return row
+    const name = 'Equation ' + (i + 1)
+    const box = $('<div class="story-row" role="group"></div>').attr('aria-label', name).append($('<b class="story-row-name"></b>').text((isDone ? '✓ ' : '') + name), row)
+      .toggleClass('done', isDone).toggleClass('on-scale', story.step === 'build' && i === story.row && !isDone)
+    // touching one puts it on the scale
+    if (!isDone && i !== story.row && onScale(i).length > 0) {
+      box.on('click', event => {
+        if ($(event.target).closest('button').length > 0) return
+        story.row = i
+        story.tilt = 0
+        drawStory()
+      })
+    }
+    return box
+  }
+
+  // Where a tile can be: waiting in the tray, or on one side of an =
   function storySpot (name) {
     const tiles = story.sides[name]
-    const spot = $('<div class="story-spot"></div>').addClass('story-' + name).attr('data-spot', name)
+    const isOpen = story.step === 'build' && !(name !== 'tray' && story.done[name.slice(-1)])
+    const spot = $('<div class="story-spot"></div>').addClass('story-' + name.replace(/\d/, '')).attr('data-spot', name)
     if (name === 'tray') {
       if (tiles.length === 0) return ''
       spot.attr({ role: 'group', 'aria-label': 'Your tiles' })
-    } else spot.attr({ role: 'group', 'aria-label': 'The ' + name + ' side' })
+    } else spot.attr({ role: 'group', 'aria-label': 'The ' + name.replace(/\d/, '') + ' side' })
     tiles.forEach((key, i) => {
       const text = story.tiles[key]
       const isMinus = text[0] === '-'
       if (i > 0 && name !== 'tray') spot.append($('<b></b>').text(isMinus ? '−' : '+'))
       const shown = i > 0 && name !== 'tray' && isMinus ? text.slice(1) : text
       const tile = $('<button type="button" class="story-tile"></button>').text(onTile(shown)).attr({ 'data-story': key, 'data-key': key })
-      if (story.step === 'build') {
+      if (isOpen) {
         tile.attr({ 'aria-pressed': String(story.held === key), 'aria-label': onTile(text) + ', ' + story.parts[key].words })
           .on('pointerdown', event => grabTile(event, key, tile))
           .on('click', () => {
@@ -133851,7 +133880,7 @@ body.kids.party[data-look="trucks"] {
       spot.append(tile)
     })
     // for anyone who taps, or uses a keyboard, instead of dragging
-    if (story.step === 'build' && story.held && name !== 'tray' && !tiles.includes(story.held)) {
+    if (isOpen && story.held && name !== 'tray' && !tiles.includes(story.held)) {
       $('<button type="button" class="story-here">Here</button>').attr('data-story', 'here-' + name).on('click', () => putTile(story.held, name)).appendTo(spot)
     }
     return spot
@@ -133861,7 +133890,9 @@ body.kids.party[data-look="trucks"] {
     const { sides, parts, level } = story
     const from = Object.keys(sides).find(side => sides[side].includes(key))
     story.held = undefined
-    if (from === name) return drawStory()
+    const row = Number(name.slice(-1))
+    if (from === name || story.done[row]) return drawStory()
+    if (name !== 'tray') story.row = row
     sides[from] = sides[from].filter(other => other !== key)
     sides[name].push(key)
     story.tilt = 0
@@ -133912,22 +133943,22 @@ body.kids.party[data-look="trucks"] {
   const madeTiles = keys => keys.map(key => story.tiles[key]).sort().join()
   const saysThat = (equation, { left, right }) => [[left, right], [right, left]].some(([one, others]) =>
     madeTiles(one) === rightTiles(equation[0]) && madeTiles(others) === rightTiles(equation.slice(1)))
-  const notBuilt = () => story.equations.filter(equation => !story.built.some(sides => saysThat(equation, sides)))
+  const notBuilt = () => story.equations.filter(equation => !builtRows().some(sides => saysThat(equation, sides)))
 
   function tryBalance () {
-    const { sides, parts, tiles, level } = story
-    const { left, right } = sides
+    const { parts, tiles, level, done, row } = story
+    const { left, right } = rowAt(story.row)
     story.held = undefined
     if (left.length === 0 || right.length === 0) {
       storySay('The = needs something on both sides. What in the story is the same as something else?')
       return
     }
-    if (notBuilt().some(equation => saysThat(equation, sides))) {
-      story.built.push({ left, right })
+    if (notBuilt().some(equation => saysThat(equation, { left, right }))) {
+      done[row] = true
       story.tilt = 0
-      if (notBuilt().length > 0) {
-        story.sides = { tray: [], left: [], right: [] }
-        storySay('It balances! That’s one equation. Two mysteries need one more, so what else does the story tell us?')
+      if (done.includes(false)) {
+        story.row = done.indexOf(false)
+        storySay('Equation ' + (row + 1) + ' balances! Now equation ' + (story.row + 1) + (onScale().length > 0 ? '. Will it balance too?' : '. What else does the story tell us?'))
         return
       }
       story.step = 'balanced'
@@ -133941,20 +133972,19 @@ body.kids.party[data-look="trucks"] {
       return
     }
     const tell = keys => keys.map(key => '“' + (level === 'Hard' ? parts[key].words + '” (' + onTile(tiles[key]) + ')' : (parts[key].tile === 'x' ? parts[key].said : parts[key].words) + '”')).join(' and ')
-    storySay('It tips! Your tiles say ' + tell(left) + ' is the same as ' + tell(right) + '. Is that the story?')
+    storySay((done.length > 1 ? 'Equation ' + (row + 1) : 'It') + ' tips! Your tiles say ' + tell(left) + ' is the same as ' + tell(right) + '. Is that the story?')
   }
 
-  // One side of an equation, ready for the board or, made pretty, to read
+  // One side of an equation, ready for the board
   const joinTiles = keys => keys.map((key, i) => {
     const text = story.tiles[key]
     return i === 0 ? text : text[0] === '-' ? ' - ' + text.slice(1) : ' + ' + text
   }).join('')
-  const writeSide = keys => joinTiles(keys).replace(/\*/g, '·').replace(/-/g, '−')
 
   // The equations the child built are what they solve
   function solveStory () {
     const Problem = probWorkArea.problem.constructor
-    const equations = story.built.map(({ left, right }) => new expression.Expression(joinTiles(left) + ' == ' + joinTiles(right)))
+    const equations = builtRows().map(({ left, right }) => new expression.Expression(joinTiles(left) + ' == ' + joinTiles(right)))
     story.step = 'solve'
     story.problem = new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', libraryName('Stories', story.level), equations)
     drawStory()
@@ -133985,11 +134015,11 @@ body.kids.party[data-look="trucks"] {
   }
 
   function storyFits () {
-    const { nums, minus, level, values, built } = story
+    const { nums, minus, level, values } = story
     story.step = 'fits'
     if (level !== 'Easy') {
       const withNumbers = keys => joinTiles(keys).replace(/[xy]/g, letter => values[letter]).replace(/\*/g, '×').replace(/-/g, '−')
-      const sums = built.map(({ left, right }) => {
+      const sums = builtRows().map(({ left, right }) => {
         const [one, others] = left.length > right.length ? [right, left] : [left, right]
         return withNumbers(others) + ' = ' + withNumbers(one)
       })
@@ -134058,8 +134088,8 @@ body.kids.party[data-look="trucks"] {
     const options = notBuilt().map(equation => ({ equation, missing: missingFrom(equation) }))
       .sort((a, b) => (b.equation.length - b.missing.length) - (a.equation.length - a.missing.length) || a.missing.length - b.missing.length)
     const { equation, missing } = options[0]
-    if (placed.length === 0) return 'Find ' + say(equation[0]) + ' in the story. What is that the same as?'
-    if (placed.length > equation.length - missing.length) return 'You’re mixing two different facts. Build one equation at a time, and put the other tiles back.'
+    if (placed.length === 0) return (story.done.length > 1 ? 'Time for equation ' + (story.row + 1) + '. ' : '') + 'Find ' + say(equation[0]) + ' in the story. What is that the same as?'
+    if (placed.length > equation.length - missing.length) return 'You’re mixing two different facts. Each one gets an equation of its own.'
     if (missing.length > 0) return 'There’s more to this one. What does ' + say(missing[0]) + ' tell you?'
     return 'You have all the right tiles! What is ' + say(equation[0]) + ' the same as? Put that on the other side.'
   }
@@ -134135,7 +134165,7 @@ body.kids.party[data-look="trucks"] {
     return letter ? holders(letter, howMany, inside || (story.step === 'fits' ? story.values[letter] : letter)) : items(howMany, tile[0] === '-')
   }
 
-  function scale (sides) {
+  function scale (sides, name) {
     const pan = side => $('<div class="story-pan"></div>').append(sides[side].map(key => tilePicture(story.tiles[key])))
     const names = side => sides[side].map(key => story.parts[key].words).join(' and ') || 'nothing'
     const beam = $('<div class="story-beam"></div>').append(pan('left'), pan('right'))
@@ -134143,7 +134173,7 @@ body.kids.party[data-look="trucks"] {
     setTimeout(() => beam.css('transform', 'rotate(' + story.tilt + 'deg)'), 30)
     return $('<div class="story-card story-scale" role="img"></div>')
       .attr('aria-label', 'A scale with ' + names('left') + ' on the left and ' + names('right') + ' on the right' + (story.tilt ? ', tipping to the ' + (story.tilt > 0 ? 'right' : 'left') : ''))
-      .append(beam, '<i class="story-foot"></i>')
+      .append(typeof name === 'string' ? $('<b class="story-row-name"></b>').text(name) : '', beam, '<i class="story-foot"></i>')
   }
 
   // ---------- which way < and > point ----------
