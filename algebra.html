@@ -131176,6 +131176,14 @@ body.kids.party[data-look="trucks"] {
     Equation: { Easy: '7–8', Medium: '8–9', Hard: '9–11' },
     'System of Equations': { Easy: '8–9', Medium: '10–11', Hard: '11–12' }
   }
+  // What grown-ups are told about the counting. Keep it true: it has to match what count() sends.
+  const WHAT_WE_COUNT = [
+    'For grown-ups: this site counts how it gets used, so we can see which problems are too hard.',
+    'We count visits, how many devices use it, which problems get solved or given up on, and roughly how long they take, like “2 to 5 min”.',
+    'We never collect names, the problems your child types in, or anything that could follow a child from one visit to the next. There are no ads and no cookies.',
+    'The counts go to GoatCounter, a small counting service. As with any website, it can see the internet address a visit comes from. It uses that to work out the country and to avoid counting a visit twice, and doesn’t save it.',
+    'Stats, themes and hint settings stay on this device.'
+  ]
   const INSTRUCTIONS = [
     'Get the letter all by itself on one side of the =.',
     'A < or > works like an =, but dividing or multiplying by a negative turns it around.',
@@ -133372,7 +133380,8 @@ body.kids.party[data-look="trucks"] {
   function openInfo () {
     const pages = {
       Instructions: $('<ul></ul>').append(INSTRUCTIONS.map(line => $('<li></li>').text(line))),
-      About: $('<p></p>').text(aboutText())
+      About: $('<p></p>').text(aboutText()),
+      Privacy: $('<ul></ul>').append(WHAT_WE_COUNT.map(line => $('<li></li>').text(line)))
     }
     const page = $('<div class="kids-info" tabindex="0"></div>').append(Object.values(pages))
     const tabs = tabsFor('Info', pages, () => page.scrollTop(0))
@@ -134162,6 +134171,7 @@ body.kids.party[data-look="trucks"] {
     const mystery = mysteries.find(one => one.key === key)
     if (mystery) {
       found.push(key)
+      if (attempt) attempt.started = true
       const yes = 'Yes! Call that mystery ' + mystery.letter + '. '
       if (found.length < mysteries.length) return storySay(yes + 'Now find the other one!')
       story.step = 'build'
@@ -134708,7 +134718,10 @@ body.kids.party[data-look="trucks"] {
       const changed = this.toString() !== this.kidsLastDrawn
       const logged = this.undoAuditLogs.length
       original.apply(this, arguments)
-      if (this.undoAuditLogs.length > logged) recordStep(this)
+      if (this.undoAuditLogs.length > logged) {
+        recordStep(this)
+        if (attempt && probWorkArea.problem.currentProblemsState.includes(this)) attempt.started = true
+      }
       if (!party || !changed) return
       if (!keepHints) setParty(false)
       else if (!ended) hideBubble() // the hint was about the equation before this move
@@ -135372,12 +135385,87 @@ body.kids.party[data-look="trucks"] {
   }
 
   function startFromLibrary (kind, level) {
-    if (kind === 'Stories') return startStory(pickFromLibrary(kind, level), level)
-    const equations = pickFromLibrary(kind, level).split(';')
+    const picked = pickFromLibrary(kind, level)
+    startAttempt(kind + ' (' + level + ')', picked)
+    if (kind === 'Stories') return startStory(picked, level)
+    const equations = picked.split(';')
       .map(text => new expression.Expression(text.trim().replace(/([^<>])=/, '$1==')))
     const Problem = probWorkArea.problem.constructor
     // Stats counts problems by difficulty, so each kind and level gets a line of its own there
     probWorkArea.setupForNewProblem(new Problem(equations.length > 1 ? 'System of Equations' : 'Equation', libraryName(kind, level), equations))
+  }
+
+  /*
+   * Counting how the live site gets used, with goatcounter.com. Only counts go out: nothing a
+   * child typed, and nothing that says who they are.
+   */
+  const COUNTER = 'https://algebra.goatcounter.com/count'
+  const COUNTED_SITE = 'mikeajohns.github.io'
+  const SLOW = 5 // minutes
+  let attempt // the problem being worked on: { name, which, started, solved, gaveUp }
+
+  const isCounted = () => window.location.hostname === COUNTED_SITE && window === window.parent &&
+    !navigator.webdriver && !navigator.globalPrivacyControl && remember('skipgc') !== 't'
+
+  function count (path, more) {
+    if (!isCounted()) return
+    // rnd keeps browsers from answering out of their cache
+    const url = COUNTER + '?' + new URLSearchParams({ p: path, ...more, rnd: Math.random().toString(36).slice(2, 7) })
+    if (!navigator.sendBeacon || !navigator.sendBeacon(url)) new window.Image().src = url
+  }
+
+  // ns: count every one, even when a whole class shares an internet connection
+  const countEvent = name => count(name, { t: name, e: 'true', ns: 'true' })
+
+  function countVisit () {
+    // the address GoatCounter's own settings page uses to leave a device out of the counts
+    if (window.location.hash === '#toggle-goatcounter') {
+      const skip = remember('skipgc') !== 't'
+      remember('skipgc', skip ? 't' : 'f')
+      openDialog(skip ? 'This device won’t be counted from now on.' : 'This device will be counted from now on.')
+    }
+    count(window.location.pathname, { t: 'Algebra' })
+    if (!isCounted()) return
+    // Only whether and when it was last counted is kept, and that never leaves the device
+    const now = new Date()
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-')
+    const counted = remember('ALGEBRA_LAST_COUNTED')
+    if (counted === today) return
+    remember('ALGEBRA_LAST_COUNTED', today)
+    if (remember('ALGEBRA_LAST_COUNTED') !== today) return // can't be kept, so it would count every time
+    if (!counted) countEvent('devices: new')
+    countEvent('devices: used today')
+  }
+
+  function timeRange (milliseconds) {
+    const minutes = milliseconds / 60000
+    if (minutes < 1) return 'under 1 min'
+    if (minutes < 2) return '1 to 2 min'
+    if (minutes < 5) return '2 to 5 min'
+    return minutes < 10 ? '5 to 10 min' : 'over 10 min'
+  }
+
+  // name says the kind and level. which is the problem itself, for the library's own only.
+  function startAttempt (name, which) {
+    countGaveUp()
+    attempt = { name, which }
+  }
+
+  // Closing the page is giving up too, but they may come back to it, so attempt is kept
+  function countGaveUp () {
+    if (attempt && attempt.started && !attempt.solved && !attempt.gaveUp) {
+      attempt.gaveUp = true
+      const step = story && isBuilding() ? ' (writing the equation)' : ''
+      countEvent('gave up: ' + attempt.name + (attempt.which ? ' - ' + attempt.which : '') + step)
+    }
+  }
+
+  function countSolved () {
+    if (!attempt || attempt.solved) return
+    attempt.solved = true
+    const time = probWorkArea.statisticsLog.results.slice(-1)[0].completionTime
+    countEvent('solved: ' + attempt.name + ' - ' + timeRange(time))
+    if (attempt.which && time >= SLOW * 60000) countEvent('slow: ' + attempt.name + ' - ' + attempt.which)
   }
 
   /*
@@ -135435,12 +135523,24 @@ body.kids.party[data-look="trucks"] {
     }
     kind.add(type).on('change', showLevels)
 
+    wrap(probWorkArea, 'finishProblem', original => function (success = true) {
+      original.apply(this, arguments)
+      if (success) countSolved()
+    })
+
     // Stats names these by where they came from. The library gives its own a name already.
     wrap(probWorkArea, 'setupForNewProblem', original => function (problem) {
-      if (story && story.problem !== problem) endStory()
+      if (story && story.problem !== problem) {
+        if (source.val() !== 'Library') countGaveUp() // the library has done it already
+        endStory()
+      }
       if (story) return original.apply(this, arguments)
       if (source.val() === 'Random') problem.difficulty = 'Random (' + RANDOM_LEVELS[problem.difficulty] + ')'
       if (source.val() === 'My Own') problem.difficulty = 'My Own'
+      if (source.val() !== 'Library') {
+        const { kind, level } = statsPlace(problem)
+        startAttempt(level ? kind + ' (' + level + ')' : kind)
+      }
       return original.apply(this, arguments)
     })
 
@@ -135519,6 +135619,8 @@ body.kids.party[data-look="trucks"] {
     probWorkArea.statisticsLog.results.pop()
     startFromLibrary(FIRST_KIND, 'Easy')
     watchForIdle()
+    countVisit()
+    window.addEventListener('pagehide', countGaveUp)
     keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
     if (keepHints) setParty(true)
   })
