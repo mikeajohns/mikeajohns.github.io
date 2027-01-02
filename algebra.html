@@ -129094,9 +129094,12 @@ body.kids {
 .kids .problem-display-table, .kids .problem-display-table > tbody { display: block; }
 .kids .problem-display-table > tbody > tr { display: flex; flex-direction: column; gap: 18px; margin-bottom: 36px; }
 .kids .problem-display-cell { display: block; padding: 0; }
-.kids [id^="problem-original-state-"] { order: 0; align-self: flex-start; max-width: 100%; overflow-x: auto; font-size: 16px; }
-.kids [id^="problem-original-state-"]::before { content: 'You started with '; }
-.kids [id^="problem-original-state-"] mjx-container { display: inline-block !important; margin: 0 !important; }
+.kids [id^="problem-original-state-"] { order: 0; align-self: flex-start; max-width: 100%; font-size: 16px; }
+.kids .start-button { min-height: 0; padding: 7px 14px; font-size: 16px; }
+.start-button::after { content: ' ▾'; }
+.start-button[aria-expanded="true"]::after { content: ' ▴'; }
+.start-math { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 12px 0 2px; padding: 10px 18px; overflow-x: auto; overflow-y: hidden; border-radius: 14px; background: var(--board); font-size: 24px; }
+.start-math mjx-container { display: inline-block !important; margin: 0 !important; }
 .kids [id^="problem-expression-"] {
   order: 1;
   padding: 44px 16px 24px;
@@ -129643,7 +129646,7 @@ body.kids.party[data-look="trucks"] {
 @keyframes split-me { 50% { box-shadow: 0 0 0 5px #ffd95a, 0 0 0 9px rgb(240 168 0 / .55); } }
 .kids [id^="problem-expression-"].can-split { position: relative; }
 .kids [id^="problem-expression-"].can-split::after { content: 'Tap the ± to split it!'; position: absolute; left: 0; right: 0; top: 12px; font-size: 17px; font-weight: 600; text-align: center; color: var(--ink); pointer-events: none; }
-.kids.is-split [id^="problem-original-state-"]::before { content: 'The ' attr(data-sign) ' equation from '; }
+.kids.is-split [id^="problem-original-state-"]::before { content: 'The ' attr(data-sign) ' equation'; margin-right: 12px; }
 .kids.is-split .problem-display-table td:has(> [title="Mark to Substitute"], > [title="Substitute"]) { display: none; }
 .kids.is-split #kids-tabs b { font-size: 24px; }
 .line > button.gap i { display: none; }
@@ -132898,15 +132901,14 @@ body.kids.party[data-look="trucks"] {
     else sayInView('That √ never comes out even, so you can leave the ± just like that.')
   }
 
-  // Marks the ± that's ready, and says where each half came from
+  // Marks the ± that's ready, and says which half is which
   function showSplit () {
     const problem = probWorkArea.problem
     $('body').toggleClass('is-split', Boolean(problem.kidsWhole))
     if (!problem.kidsWhole) return
     $('[id^="problem-original-state-"]').each(function (i) {
-      $(this).attr('data-sign', '+−'[i]).html(guis.surroundTex(problem.kidsWhole.toTex()))
+      $(this).attr('data-sign', '+−'[i])
     })
-    guis.mathjaxRefresh()
   }
 
   // { a, b, c } for a * x^2 + b * x + c = 0, or null if it isn't a quadratic
@@ -135087,6 +135089,45 @@ body.kids.party[data-look="trucks"] {
     }, 0))
   }
 
+  // ---------- what the problem was to begin with ----------
+
+  let startIsOpen = false // stays how they left it, for the next problem too
+
+  // Written the way a book does: 3x instead of 3 · x
+  function bookTex (eq) {
+    const isLetter = node => node.isSymbolNode || (node.isOperatorNode && node.op === '^' && isLetter(node.args[0]))
+    const lastOf = node => node.isOperatorNode && node.op === '*' ? lastOf(node.args[1]) : node
+    const isNumber = node => node.isConstantNode || (node.fn === 'unaryMinus' && node.args[0].isConstantNode)
+    return eq.mathJsExpr.transform(node => {
+      if (!node.isOperatorNode || node.op !== '*') return node
+      const [left, right] = [lastOf(node.args[0]), node.args[1]]
+      const joins = (isLetter(right) || right.isParenthesisNode) && (isNumber(left) || isLetter(left) || left.isParenthesisNode)
+      return joins ? new math.OperatorNode('*', 'multiply', node.args, true) : node
+    }).toTex({ implicit: 'hide' }).replace(/~/g, ' ')
+  }
+
+  function addStarts () {
+    const { problem } = probWorkArea
+    $('[id^="problem-original-state-"]').each(function (i) {
+      const eq = problem.originalProblems[i] || problem.originalProblems[0]
+      const picture = $('<div class="start-math"></div>').attr('id', 'start-math-' + i)
+      const button = $('<button type="button" class="start-button">Starting Equation</button>').attr('aria-controls', 'start-math-' + i)
+      $(this).empty().append(button, picture)
+      const show = () => {
+        button.attr('aria-expanded', String(startIsOpen))
+        picture.toggle(startIsOpen)
+        if (!startIsOpen || picture.children().length > 0) return
+        picture.html(guis.surroundTex(bookTex(eq))) // drawn once it's in view, so it gets the right size
+        window.MathJax.typeset([picture[0]])
+      }
+      button.on('click', () => {
+        startIsOpen = !startIsOpen
+        $('.start-button').trigger('start-changed')
+      }).on('start-changed', show)
+      show()
+    })
+  }
+
   function afterDraw () {
     addSliders()
     labelButtons()
@@ -135094,6 +135135,7 @@ body.kids.party[data-look="trucks"] {
     addGraph()
     addCurve()
     showSplit()
+    addStarts()
     decorate()
     addTabs()
   }
