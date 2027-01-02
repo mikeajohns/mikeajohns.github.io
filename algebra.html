@@ -132028,6 +132028,78 @@ body.kids.party[data-look="trucks"] {
     return minus ? '-(' + termsToText(terms) + ')' : termsToText(terms)
   }
 
+  /*
+   * Opens one pair of parentheses, starting from the inside: 2 * (3 * (x + 1) - 4) becomes
+   * 2 * (3 * x + 3 * 1 - 4), and sharing out the 2 is another step. Null if none are left
+   * with something in front to share.
+   */
+  function shareLayer (node) {
+    if (node.isParenthesisNode) node = withoutParens(node)
+    if (isSum(node)) {
+      const terms = readTerms(node)
+      for (let i = 0; i < terms.length; i++) {
+        const text = shareLayer(math.parse(terms[i].text))
+        if (text === null) continue
+        const after = withoutParens(math.parse(text))
+        // after a minus the parentheses stay: taking them off is for Unwrap
+        terms.splice(i, 1, ...(isSum(after) && terms[i].op === '+' ? readTerms(after) : [{ op: terms[i].op, text: asFactor(text) }]))
+        return termsToText(terms)
+      }
+      return null
+    }
+    if (node.isFunctionNode) {
+      const text = shareLayer(node.args[0])
+      return text === null ? null : node.fn.name + '(' + text + ')'
+    }
+    if (!node.isOperatorNode || node.args.length !== 2) {
+      if (!isMinus(node)) return null
+      const text = shareLayer(node.args[0])
+      return text === null ? null : '-' + asFactor(text)
+    }
+    if (node.op === '^') {
+      const text = shareLayer(node.args[0])
+      return text === null ? openPowers(node) : '(' + text + ') ^ ' + asFactor(node.args[1].toString())
+    }
+
+    let product = readProduct(node, true)
+    for (const pieces of [product.top, product.bottom]) {
+      for (let i = 0; i < pieces.length; i++) {
+        const piece = math.parse(pieces[i])
+        const isPower = piece.isOperatorNode && piece.op === '^'
+        if (isPower && shareLayer(piece.args[0]) === null) continue // opened below
+        const text = shareLayer(piece)
+        if (text === null) continue
+        pieces[i] = text
+        return productToText(product)
+      }
+    }
+    if (openPowers(node) !== null) return openPowers(node)
+    // 3 * ((x + 1) / 2) has its parentheses one deeper
+    if (!product.top.some(piece => isSum(math.parse(piece)))) product = readProduct(node, false)
+    const sums = product.top.filter(piece => isSum(math.parse(piece)))
+    const others = product.top.filter(piece => !sums.includes(piece))
+    if (sums.length === 0 || product.top.length < 2) return null
+    // what's in front goes into the first parentheses. With nothing in front, the first two
+    // multiply each other.
+    const first = others.length > 0 ? [{ op: '+', pieces: others }] : readTerms(math.parse(sums[0])).map(({ op, text }) => ({ op, pieces: [text] }))
+    const second = readTerms(math.parse(sums[others.length > 0 ? 0 : 1]))
+    // -4 * (x - 6) shares a -4, and the two minuses that makes are theirs to fix
+    const away = product.minus && others.length > 0 && numberIn(others[0]) !== null ? '-' : ''
+    if (away) product.minus = false
+    const shared = first.flatMap(one => second.map(two => {
+      const part = { minus: false, top: [], bottom: [] }
+      for (const text of [...one.pieces, two.text]) {
+        const { minus, top, bottom } = readProduct(math.parse(text), true)
+        if (minus) part.minus = !part.minus
+        part.top.push(...top)
+        part.bottom.push(...bottom)
+      }
+      const isAway = (one.op === '-') !== (two.op === '-') !== part.minus
+      return { op: isAway ? '-' : '+', text: away + productToText({ ...part, minus: false }) }
+    }))
+    return productToText({ ...product, top: [termsToText(shared), ...sums.slice(others.length > 0 ? 1 : 2)] })
+  }
+
   // 3 * (x - 4) ^ 2 -> 3 * (x - 4) * (x - 4), or null if no parentheses have a power.
   // Multiplying them out is the next step.
   function openPowers (node) {
@@ -132112,14 +132184,14 @@ body.kids.party[data-look="trucks"] {
         return fixed && [fixed]
       }
       after = withoutParens(math.parse(text))
-    } else if (stepName === 'multiplyOut' && openPowers(inside) !== null) {
-      after = withoutParens(math.parse(openPowers(inside)))
+    } else if (stepName === 'multiplyOut') {
+      const shared = shareLayer(inside) || shareDivide(inside)
+      if (shared === null) return null
+      after = withoutParens(math.parse(shared))
     } else {
       const expr = new expression.Expression(term.text)
       expr.runSimplify(stepName)
       after = withoutParens(expr.getExpr())
-      const shared = stepName === 'multiplyOut' && after.equals(inside) ? shareDivide(inside) : null
-      if (shared !== null) after = withoutParens(math.parse(shared))
     }
     const plain = node => node.toString().replace(/[\s()]/g, '')
     if (stepName === 'simplifyParens' ? after.equals(inside) : plain(after) === plain(before)) return null
