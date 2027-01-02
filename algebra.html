@@ -129228,6 +129228,24 @@ body:not(.party) #kids-legend > *, body:not(.party) .draggable-term > .hat { dis
 .kids-info ul { margin: 0; padding-left: 22px; }
 .kids-info li { margin-bottom: 10px; }
 
+/* ---- the welcome ---- */
+#kids-welcome { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 16px; max-width: 820px; box-sizing: border-box; margin: 16px auto 10px; padding: 14px 18px; border: 3px solid var(--slot-line); border-radius: 20px; background: var(--board); color: var(--ink); }
+#kids-welcome b { grid-column: 1 / -1; font-size: 17px; }
+#kids-welcome p { margin: 0; font-size: 20px; line-height: 1.3; }
+.kids #kids-welcome .ok { background: var(--button); color: var(--button-ink); box-shadow: 0 4px 0 var(--button-edge); }
+.welcoming #kids-bar, .welcoming [id^="problem-original-state-"], .welcoming td:has(> .action-button:not([title="Divide or Cancel"], [title="Undo"])), .welcoming .kids-group, .welcome-tiles td:has(> [title="Divide or Cancel"]) { display: none !important; }
+.kids .welcome-from { outline: 4px solid #f0a800; outline-offset: 2px; }
+.kids .welcome-to { outline: 4px dashed #f0a800; outline-offset: 3px; border-radius: 14px; }
+#welcome-hand { display: none; position: absolute; z-index: 15; pointer-events: none; }
+#welcome-hand.going { display: block; animation: show-move 2.8s ease-in-out infinite; }
+.dragging #welcome-hand { visibility: hidden; }
+#welcome-hand i { position: absolute; inset: 0; border: 3px solid #f0a800; border-radius: 12px; background: rgb(255 217 90 / .45); }
+#welcome-hand span { position: absolute; left: 50%; top: 55%; font-size: 34px; line-height: 1; }
+@keyframes show-move { 0% { opacity: 0; transform: none; } 18% { opacity: 1; transform: none; } 70%, 84% { opacity: 1; transform: translate(var(--dx), var(--dy)); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.kids-info li.plain { list-style: none; margin-left: -22px; }
+@media (max-width: 480px) { #kids-welcome { padding: 10px 12px; } #kids-welcome b { font-size: 15px; } #kids-welcome p { font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { #welcome-hand.going { display: none; } }
+
 /* ---- the cookie notice: in view until OK, and under everything else once scrolled to the end ---- */
 #kids-notice { position: sticky; bottom: 10px; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px; margin: 24px auto 0; max-width: 900px; box-sizing: border-box; padding: 12px 16px; border: 3px solid var(--slot-line); border-radius: 18px; background: var(--board); color: var(--ink); }
 #kids-notice p { flex: 1 1 260px; margin: 0; font-size: 16px; line-height: 1.3; }
@@ -131186,7 +131204,7 @@ body.kids.party[data-look="trucks"] {
   // What grown-ups are told about the counting. Keep it true: it has to match what count() sends.
   const WHAT_WE_COUNT = [
     'For grown-ups: this site counts how it gets used, so we can see which problems are too hard.',
-    'We count visits, how many devices use it, which problems get solved or given up on, and roughly how long they take, like “2 to 5 min”.',
+    'We count visits, how many devices use it, whether the welcome puzzles get finished, which problems get solved or given up on, and roughly how long they take, like “2 to 5 min”.',
     'We never collect names, the problems your child types in, or anything that could follow a child from one visit to the next. There are no ads.',
     'The counts go to GoatCounter, a small counting service. As with any website, it can see the internet address a visit comes from. It uses that to work out the country and to avoid counting a visit twice, and doesn’t save it.',
     'Stats, themes, settings and the last day a device was counted are saved in its browser. That works a lot like cookies, but what’s saved isn’t sent anywhere.'
@@ -132207,6 +132225,7 @@ body.kids.party[data-look="trucks"] {
       }
     })
     fitBoards()
+    updateWelcome()
     const { problem } = probWorkArea
     problem.currentProblemsState.forEach((eq, i) => $('#problem-expression-' + i).toggleClass('can-split', canSplit(problem, eq)))
     drawLegend(kindsOnBoard)
@@ -132377,6 +132396,157 @@ body.kids.party[data-look="trucks"] {
       buttons.filter('[title="Mark to Substitute"]').toggleClass('would-help', eq !== picked && asRule(eq) !== null)
       buttons.filter('[title="Substitute"]').toggleClass('would-help', whyNoSwap(eq) === null)
     })
+  }
+
+  // ---------- the welcome: two little puzzles that show the moves ----------
+
+  const WELCOME = ['x + 2 + 1 = 7', '3*x = 12']
+  let welcome // { lesson, problem, again, solved, from, to, timer }
+
+  // Only for someone who hasn't played here before
+  const isNew = () => solvedCount === 0 && remember('ALGEBRA_WELCOME') !== 'done'
+
+  // Counted under names of its own, never as a problem. Playing it again from Info is practice.
+  const countWelcome = what => countEvent((welcome.again ? 'practice: ' : 'welcome: ') + what)
+
+  function startWelcome (lesson = 0, again = false) {
+    if (lesson === 0) countGaveUp()
+    attempt = undefined
+    const Problem = probWorkArea.problem.constructor
+    const problem = new Problem('Equation', 'Welcome', [new expression.Expression(WELCOME[lesson].replace('=', '=='))])
+    welcome = { lesson, problem, again }
+    if (lesson === 0) countWelcome('started')
+    $('#kids-welcome, #welcome-hand').remove()
+    $('#kids-bubble').before($('<section id="kids-welcome" aria-label="Welcome"><b></b><p role="status"></p><div></div></section>'))
+    $('#kids-welcome b').text((lesson === 0 ? 'Welcome! ' : '') + 'Puzzle ' + (lesson + 1) + ' of ' + WELCOME.length + ': get x all by itself.')
+    const hand = $('<div id="welcome-hand" aria-hidden="true"><i></i><span>👆</span></div>').appendTo('body')
+    hand.on('animationiteration', event => { if (event.target === hand[0]) placeHand() })
+    $('body').addClass('welcoming').toggleClass('welcome-tiles', lesson === 0)
+    setParty(false)
+    probWorkArea.setupForNewProblem(problem)
+    // It doesn't belong in Stats either
+    probWorkArea.statisticsLog.results.pop()
+    probWorkArea.statisticsLog.pushToStorage()
+    updateWelcome()
+  }
+
+  function endWelcome (how) {
+    if (!welcome) return
+    countWelcome(how === 'skipped' ? 'skipped on puzzle ' + (welcome.lesson + 1) : how)
+    remember('ALGEBRA_WELCOME', 'done')
+    welcome = undefined
+    $('#kids-welcome, #welcome-hand').remove()
+    $('.welcome-from, .welcome-to').removeClass('welcome-from welcome-to')
+    $('body').removeClass('welcoming welcome-tiles')
+  }
+
+  // The next good move from wherever they are, since they can try things in any order
+  function nextMove () {
+    const eq = welcome.problem.currentProblemsState[0]
+    const sides = readSides(eq)
+    const called = (term, i) => (i > 0 && term.op === '-' ? '−' : '') + pretty(term.text)
+    for (const side of [0, 2]) {
+      for (let i = 1; i < sides[side].length; i++) {
+        const onto = sides[side].findIndex((other, j) => j < i && readyToCombine(sides[side][i], other))
+        if (onto < 0) continue
+        const [from, to] = [sides[side][i], sides[side][onto]]
+        return {
+          from: sideTiles(0, side).eq(i),
+          to: sideTiles(0, side).eq(onto),
+          text: (from.kind === NUMBER && side === 0 ? 'Both of these are plain numbers, so they can join. ' : 'These two can join. ') +
+            'Drag the ' + called(from, i) + ' onto the ' + called(to, onto) + '.'
+        }
+      }
+    }
+    for (const side of [0, 2]) {
+      const i = sides[side].findIndex(term => trySimplifyIn(eq, term, 'crunchDivide'))
+      if (i < 0) continue
+      return {
+        from: sideTiles(0, side).eq(i),
+        to: $('#problem-buttons-0 .action-button[title="Divide or Cancel"]'),
+        text: 'The bar means divide. Drag ' + called(sides[side][i], i) + ' down onto Crunch Divide.'
+      }
+    }
+    const home = [0, 2].find(side => sides[side].some(term => term.kind !== NUMBER))
+    const away = $('#problem-expression-0 .side-' + (2 - home))
+    const extra = sides[home].findIndex(term => term.kind === NUMBER)
+    if (extra >= 0) {
+      const term = sides[home][extra]
+      const minus = term.op === '-' || /^-/.test(term.text)
+      const size = pretty(term.text.replace(/^-/, ''))
+      return {
+        from: sideTiles(0, home).eq(extra),
+        to: away,
+        text: 'x isn’t alone yet. Drag the ' + called(term, extra) + ' across the =. That ' + (minus ? 'adds ' : 'takes away ') + size + (minus ? ' to' : ' from') + ' both sides, so they stay equal.'
+      }
+    }
+    const pieces = sideTiles(0, home).eq(0).find('.draggable-multiplicand')
+    const times = pieces.filter((i, piece) => /^\d+$/.test($(piece).attr('data-expr-text'))).first()
+    if (sides[home].length === 1 && times.length > 0) {
+      const number = times.attr('data-expr-text')
+      return {
+        from: times,
+        to: away,
+        text: number + ' · x means ' + number + ' times x. Grab just the ' + number + ' and drag it across the =. That divides both sides by ' + number + '.'
+      }
+    }
+    return null
+  }
+
+  function updateWelcome () {
+    if (!welcome || probWorkArea.problem !== welcome.problem) return
+    $('.welcome-from, .welcome-to').removeClass('welcome-from welcome-to')
+    const panel = $('#kids-welcome')
+    const buttons = panel.find('div').empty()
+    const button = (text, onTap) => $('<button type="button"></button>').text(text).on('click', onTap).appendTo(buttons)
+    const isLast = welcome.lesson === WELCOME.length - 1
+    let text
+    let move = null
+    if (isSolved()) {
+      if (!welcome.solved) countWelcome('solved puzzle ' + (welcome.lesson + 1) + ' - ' + timeRange(probWorkArea.statisticsLog.clock.time()))
+      welcome.solved = true
+      text = isLast
+        ? 'You did it! Now you know the big moves. If you get stuck, tap Hint.'
+        : 'You did it! x is all by itself. Ready for one more trick?'
+      button(isLast ? 'Let’s Play!' : 'Next Puzzle', () => {
+        if (!isLast) return startWelcome(welcome.lesson + 1, welcome.again)
+        endWelcome('finished')
+        startFromLibrary(FIRST_KIND, 'Easy')
+      }).addClass('ok')
+    } else {
+      try {
+        move = nextMove()
+      } catch (e) { /* not a shape the welcome knows */ }
+      text = move ? move.text : 'That’s a new one! Tap Go Back to undo it.'
+      button('Skip', () => {
+        endWelcome('skipped')
+        startFromLibrary(FIRST_KIND, 'Easy')
+      })
+    }
+    const words = panel.find('p')
+    if (words.text() !== text) words.text(text) // unchanged text isn't read out again
+    welcome.from = move && move.from.addClass('welcome-from')
+    welcome.to = move && move.to.addClass('welcome-to')
+    // start the hand over, once the tiles have finished drawing
+    $('#welcome-hand').removeClass('going')
+    clearTimeout(welcome.timer)
+    welcome.timer = setTimeout(placeHand, 350)
+  }
+
+  // A copy of the tile, carried from where it is to where it goes
+  function placeHand () {
+    const hand = $('#welcome-hand')
+    if (!welcome || !welcome.from || !welcome.from.length || !welcome.to.length) return hand.removeClass('going')
+    const from = welcome.from[0].getBoundingClientRect()
+    const to = welcome.to[0].getBoundingClientRect()
+    hand.css({
+      left: from.left + window.scrollX,
+      top: from.top + window.scrollY,
+      width: from.width,
+      height: from.height,
+      '--dx': to.left + to.width / 2 - from.left - from.width / 2 + 'px',
+      '--dy': to.top + to.height / 2 - from.top - from.height / 2 + 'px'
+    }).addClass('going')
   }
 
   // ---------- messages and celebrations ----------
@@ -133394,6 +133564,11 @@ body.kids.party[data-look="trucks"] {
     const tabs = tabsFor('Info', pages, () => page.scrollTop(0))
     const dialog = openDialog('').attr('aria-label', 'Info')
     dialog.children('p').replaceWith(tabs, page)
+    const practice = $('<button type="button" class="kids-practice">Show Me How to Play</button>').on('click', () => {
+      dialog[0].close()
+      startWelcome(0, true)
+    })
+    pages.Instructions.prepend($('<li class="plain"></li>').append(practice))
     if (startPage in pages) tabs.children().filter((i, tab) => tab.textContent === startPage).trigger('click')
     dialog.find('.ok').trigger('focus')
   }
@@ -134074,6 +134249,7 @@ body.kids.party[data-look="trucks"] {
 
   function startStory (id, level) {
     endStory()
+    endWelcome('skipped')
     story = newStory(id, level)
     story.startedAt = probWorkArea.statisticsLog.clock.time()
     celebrated = ended = false
@@ -134839,6 +135015,7 @@ body.kids.party[data-look="trucks"] {
       updateGraph(solved, end)
       updateCurve(solved, end)
       if (story && story.problem === this) storySolved(solved)
+      updateWelcome()
       if (solved && !celebrated) {
         celebrated = true
         celebrate()
@@ -135557,6 +135734,8 @@ body.kids.party[data-look="trucks"] {
         endStory()
       }
       if (story) return original.apply(this, arguments)
+      if (welcome && welcome.problem === problem) return original.apply(this, arguments)
+      endWelcome('skipped')
       if (source.val() === 'Random') problem.difficulty = 'Random (' + RANDOM_LEVELS[problem.difficulty] + ')'
       if (source.val() === 'My Own') problem.difficulty = 'My Own'
       if (source.val() !== 'Library') {
@@ -135639,7 +135818,8 @@ body.kids.party[data-look="trucks"] {
     // The bundle has opened with a problem of its own. It never gets played, so it
     // shouldn't count in Stats.
     probWorkArea.statisticsLog.results.pop()
-    startFromLibrary(FIRST_KIND, 'Easy')
+    if (isNew()) startWelcome()
+    else startFromLibrary(FIRST_KIND, 'Easy')
     watchForIdle()
     countVisit()
     showNotice()

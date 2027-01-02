@@ -81,6 +81,11 @@ td small { color: var(--soft); font-size: 14px; }
   <div id="counts" hidden>
     <section><div id="totals"></div></section>
     <section>
+      <h2>Welcome puzzles</h2>
+      <p class="note">The guided puzzles a new player sees first. They’re kept apart from the problems below.</p>
+      <div class="wide" id="welcome" tabindex="0" role="group" aria-label="Welcome puzzles"></div>
+    </section>
+    <section>
       <h2>Usual time to solve</h2>
       <p class="note">The time in bold is where the middle solve falls: half were faster, half slower.</p>
       <div class="wide" id="usual" tabindex="0" role="group" aria-label="Usual time to solve"></div>
@@ -175,7 +180,7 @@ td small { color: var(--soft); font-size: 14px; }
   }
 
   function sortOut (hits) {
-    const counts = { visits: 0, newDevices: 0, deviceDays: 0, kinds: new Map(), slow: [], quit: new Map() }
+    const counts = { visits: 0, newDevices: 0, deviceDays: 0, kinds: new Map(), welcome: { started: 0, finished: 0, practiced: 0, puzzles: new Map() }, slow: [], quit: new Map() }
     const placeFor = (kind, level) => {
       const name = kind + '|' + (level || '')
       if (!counts.kinds.has(name)) counts.kinds.set(name, { kind, level: level || '', times: RANGES.map(() => 0), quit: 0 })
@@ -189,6 +194,16 @@ td small { color: var(--soft); font-size: 14px; }
       }
       if (path === 'devices: new') counts.newDevices += count
       if (path === 'devices: used today') counts.deviceDays += count
+      if (path === 'welcome: started') counts.welcome.started += count
+      if (path === 'welcome: finished') counts.welcome.finished += count
+      if (path === 'practice: started') counts.welcome.practiced += count
+      const step = /^welcome: (solved|skipped on) puzzle (\d+)(?: - (.+))?$/.exec(path)
+      if (step) {
+        const puzzle = counts.welcome.puzzles.get(step[2]) || { times: RANGES.map(() => 0), skipped: 0 }
+        if (step[1] === 'skipped on') puzzle.skipped += count
+        else if (RANGES.includes(step[3])) puzzle.times[RANGES.indexOf(step[3])] += count
+        counts.welcome.puzzles.set(step[2], puzzle)
+      }
       const row = /^(solved|slow|gave up): (.+?)(?: \((Easy|Medium|Hard|Challenge)\))?(?: - (.+?))?( \(writing the equation\))?$/.exec(path)
       if (!row) continue
       const [, what, kind, level, rest, writing] = row
@@ -236,6 +251,13 @@ td small { color: var(--soft); font-size: 14px; }
       ['device days', counts.deviceDays], ['problems solved', sum(all.times)], ['gave up', all.quit]]
       .map(([name, count]) => make('div', [make('b', count.toLocaleString()), name])))
     $('totals').append(make('p', 'A device day is one device used on one day, so a tablet used Monday and Tuesday adds 2.', 'note'))
+
+    const { started, finished, practiced, puzzles } = counts.welcome
+    $('welcome').replaceChildren(...(started + practiced === 0
+      ? [nobodyYet('Nobody has started them yet.')]
+      : [make('p', started + ' started, ' + finished + ' finished' + (practiced ? ', ' + practiced + ' practiced again from Info' : '') + '.'),
+          ...(puzzles.size === 0 ? [] : [table(['', 'Solved', 'Usual Time', 'Skipped'], [...puzzles].sort(([a], [b]) => a - b).map(([number, { times, skipped }]) => ['Puzzle ' + number,
+            make('td', String(sum(times))), make('td', sum(times) ? usualRange(times) : '–'), make('td', String(skipped))]))])]))
 
     const kinds = [...new Set(places.map(place => place.kind))]
     const levels = LEVELS.filter(level => level !== 'Challenge' || places.some(place => place.level === level))
