@@ -135609,8 +135609,38 @@ body.kids.party[data-look="trucks"] {
   function count (path, more) {
     if (!isCounted()) return
     // rnd keeps browsers from answering out of their cache
-    const url = COUNTER + '?' + new URLSearchParams({ p: path, ...more, rnd: Math.random().toString(36).slice(2, 7) })
-    if (!navigator.sendBeacon || !navigator.sendBeacon(url)) new window.Image().src = url
+    sendSoon(COUNTER + '?' + new URLSearchParams({ p: path, ...more, rnd: Math.random().toString(36).slice(2, 7) }))
+  }
+
+  /*
+   * GoatCounter takes 4 counts a second from devices that look alike on one internet connection,
+   * and a class opening the page together sends far more. So each count waits a little while,
+   * different on every device, and tries again if it's turned away.
+   */
+  const SPREAD = 20000
+  const TRIES = 5
+  const waiting = new Map() // url: its timer
+
+  function sendSoon (url, tries = 1) {
+    const wait = (tries === 1 ? 0 : SPREAD / 2) + Math.random() * SPREAD * tries
+    waiting.set(url, setTimeout(async () => {
+      waiting.delete(url)
+      let isCounted = false
+      try {
+        // keepalive: let it finish even if the page closes
+        isCounted = (await window.fetch(url, { method: 'POST', credentials: 'omit', keepalive: true })).ok
+      } catch (e) { /* turned away, offline, or blocked */ }
+      if (!isCounted && tries < TRIES) sendSoon(url, tries + 1)
+    }, wait))
+  }
+
+  // The page is going away, so there's no more time to wait
+  function sendWaiting () {
+    for (const [url, timer] of waiting) {
+      clearTimeout(timer)
+      if (!navigator.sendBeacon || !navigator.sendBeacon(url)) new window.Image().src = url
+    }
+    waiting.clear()
   }
 
   // ns: count every one, even when a whole class shares an internet connection
@@ -135823,7 +135853,12 @@ body.kids.party[data-look="trucks"] {
     watchForIdle()
     countVisit()
     showNotice()
-    window.addEventListener('pagehide', countGaveUp)
+    window.addEventListener('pagehide', () => {
+      countGaveUp()
+      sendWaiting()
+    })
+    // a phone can close a page that's out of sight without saying so
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sendWaiting() })
     keepHints = remember('ALGEBRA_KEEP_HINTS') === 'on'
     if (keepHints) setParty(true)
   })
